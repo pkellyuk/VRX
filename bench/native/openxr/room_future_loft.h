@@ -383,3 +383,16 @@ static constexpr char kFutureLoftComposeHlsl[] = R"HLSL(
         col += loft * (0.25 * float(roomSamples));
     }
 )HLSL";
+
+static constexpr char kFutureLoftOverlaysHlsl[] = R"HLSL(
+    if ((lifeFlags & 190) != 0 || vrexPanelCount > 0)
+    {
+        float3 o, d;
+        Ray(e, (float)id.x + 0.5, (float)id.y + 0.5, o, d);
+        float companionDepth = 0.0;
+        if ((lifeFlags & 190) != 0)
+            col = LifeCompose(col, kind[0], uv[0], guv[0], e, o, d, Dx, Dy, companionDepth);
+        if (vrexPanelCount > 0)
+            col = ComposePanels(col, o, normalize(d), Dx / length(d), Dy / length(d), companionDepth);
+    }
+)HLSL";

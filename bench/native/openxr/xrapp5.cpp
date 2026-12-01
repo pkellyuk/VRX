@@ -5310,8 +5310,10 @@ static bool BuildRoomShaderTexts(RoomShaderTexts& out)
     const size_t loftAt = eyeBody.find("// room.h RoomSampleColour with the v11 controls");
     const size_t composeEnd = eyeBody.rfind("#if ROOM_LOOK\n    if ((lifeFlags & 190) != 0)");
     const size_t composeAt = eyeBody.rfind("    if (agree)\n", composeEnd);
+    const size_t overlaysEnd = eyeBody.find("    outEye[", composeEnd);
     if (loftAt == std::string::npos || composeAt == std::string::npos || composeEnd == std::string::npos ||
-        loftAt >= composeAt || composeAt >= composeEnd) return false;
+        overlaysEnd == std::string::npos || loftAt >= composeAt || composeAt >= composeEnd) return false;
+    eyeBody.replace(composeEnd, overlaysEnd - composeEnd, kFutureLoftOverlaysHlsl);
     eyeBody.replace(composeAt, composeEnd - composeAt, kFutureLoftComposeHlsl);
     eyeBody.insert(loftAt, kFutureLoftHlsl);
     out.futureLoft = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
@@ -11337,7 +11339,10 @@ static void RunFrameLoop(App& app)
                             helperAnchored,{anchorLocal.x,anchorLocal.y,anchorLocal.z},helperRoam);
                         roomLife.SetVrexAppearance(app.controllerMenu.VrexAvatar(),app.controllerMenu.VrexShellRgb());
                         roomLife.Fill(rc, room, activeLife, (float)dt, reset);
-                        if (projectionScreen && activeLife.vrex && (rc.lifeFlags & 190) != 0)
+                        // A projected Future Room can draw complete panels in the eye pass
+                        // even without a companion. Flat playback still needs its panel layers
+                        // above the separate game-screen quad.
+                        if (projectionScreen && (room.env == kRoomEnvFuture || (activeLife.vrex && (rc.lifeFlags & 190) != 0)))
                             compositedPanels = app.controllerMenu.CopyVrexPanelPlanes(rc, screen.pose);
                         memcpy(app.roomCbMapped + (size_t)ring * sizeof(RoomConstants), &rc, sizeof(rc));
                         roomCb = app.roomCbUp->GetGPUVirtualAddress() + (UINT64)ring * sizeof(RoomConstants);

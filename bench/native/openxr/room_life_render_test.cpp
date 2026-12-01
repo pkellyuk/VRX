@@ -7,6 +7,7 @@
 #include "room.h"
 #include "room_life_shader.h"
 #include "floating_panel_shader.h"
+#include "room_future_loft.h"
 #include <fstream>
 #include <chrono>
 #include <vector>
@@ -27,8 +28,27 @@ float3 Enc(float3 c) { return c; }
 )HLSL";
     source += kFloatingPanelHlsl;
     source += R"HLSL(
+void Ray(uint e, float x, float y, out float3 o, out float3 d) { o=0; d=float3(0,0,-1); }
+float3 LifeCompose(float3 base,int kind,float2 uv,float2 guv,uint e,float3 o,float3 d,float3 Dx,float3 Dy,out float depth)
+{
+    depth=1;
+    return base;
+}
 [numthreads(4,1,1)] void main(uint3 id : SV_DispatchThreadID) {
+    if (id.x > 4) return;
     const float3 colour=float3(0,1,0), dx=float3(.01,0,0), dy=float3(0,.01,0);
+    if (id.x==4)
+    {
+        const uint lifeFlags=0, e=0;
+        float3 col=colour, Dx=dx, Dy=dy;
+        const int kind[1]={0};
+        const float2 uv[1]={float2(0,0)}, guv[1]={float2(0,0)};
+)HLSL";
+    source += kFutureLoftOverlaysHlsl;
+    source += R"HLSL(
+        output[id.xy]=float4(col,1);
+        return;
+    }
     float3 ray=id.x==3 ? normalize(float3(.5,0,-1)) : float3(0,0,-1);
     float depth=id.x==0 ? 1 : id.x==1 ? 3 : 0;
     output[id.xy]=float4(ComposePanels(colour,0,ray,dx,dy,depth),1);
@@ -56,7 +76,7 @@ float3 Enc(float3 c) { return c; }
     sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
     ComPtr<ID3D11SamplerState> sampling;
     Need(device->CreateSamplerState(&sampler,&sampling));
-    texture.Width = 4;
+    texture.Width = 5;
     texture.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
     Need(device->CreateTexture2D(&texture,nullptr,&result));
     ComPtr<ID3D11UnorderedAccessView> output;
@@ -73,7 +93,7 @@ float3 Enc(float3 c) { return c; }
     context->CSSetShaderResources(0,1,&resource);
     context->CSSetSamplers(0,1,&sample);
     context->CSSetUnorderedAccessViews(0,1,&write,nullptr);
-    context->Dispatch(1,1,1);
+    context->Dispatch(2,1,1);
     context->CopyResource(cpu.Get(),result.Get());
     D3D11_MAPPED_SUBRESOURCE read{};
     Need(context->Map(cpu.Get(),0,D3D11_MAP_READ,0,&read));
@@ -81,11 +101,12 @@ float3 Enc(float3 c) { return c; }
     const bool passed = pixels[0] < .01f && pixels[1] > .99f &&
         pixels[4] > .99f && pixels[5] < .01f &&
         pixels[8] > .99f && pixels[9] < .01f &&
-        pixels[12] > .45f && pixels[12] < .55f && pixels[13] > .45f && pixels[13] < .55f;
+        pixels[12] > .45f && pixels[12] < .55f && pixels[13] > .45f && pixels[13] < .55f &&
+        pixels[16] > .99f && pixels[17] < .01f;
     context->Unmap(cpu.Get(),0);
     context->ClearState();
-    puts(passed ? "PASS: companion in front, panel in front, and antialiased coverage at the panel edge"
-                : "FAIL: panel depth order or edge coverage");
+    puts(passed ? "PASS: companion depth order, antialiased panel edges, and Future Room panels with room life off"
+                : "FAIL: panel depth order, edge coverage or Future Room panels with room life off");
     return passed;
 }
 
