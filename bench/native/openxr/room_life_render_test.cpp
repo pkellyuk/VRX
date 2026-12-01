@@ -28,16 +28,20 @@ float3 Enc(float3 c) { return c; }
 )HLSL";
     source += kFloatingPanelHlsl;
     source += R"HLSL(
-void Ray(uint e, float x, float y, out float3 o, out float3 d) { o=0; d=float3(0,0,-1); }
+void Ray(uint e, float x, float y, out float3 o, out float3 d)
+{
+    o=x<5 ? float3(0,0,0) : float3(4,0,5);
+    d=normalize(vrexPanels[0].xyz-o);
+}
 float3 LifeCompose(float3 base,int kind,float2 uv,float2 guv,uint e,float3 o,float3 d,float3 Dx,float3 Dy,out float depth)
 {
     depth=1;
     return base;
 }
 [numthreads(4,1,1)] void main(uint3 id : SV_DispatchThreadID) {
-    if (id.x > 4) return;
+    if (id.x > 5) return;
     const float3 colour=float3(0,1,0), dx=float3(.01,0,0), dy=float3(0,.01,0);
-    if (id.x==4)
+    if (id.x>=4)
     {
         const uint lifeFlags=0, e=0;
         float3 col=colour, Dx=dx, Dy=dy;
@@ -76,7 +80,7 @@ float3 LifeCompose(float3 base,int kind,float2 uv,float2 guv,uint e,float3 o,flo
     sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
     ComPtr<ID3D11SamplerState> sampling;
     Need(device->CreateSamplerState(&sampler,&sampling));
-    texture.Width = 5;
+    texture.Width = 6;
     texture.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
     Need(device->CreateTexture2D(&texture,nullptr,&result));
     ComPtr<ID3D11UnorderedAccessView> output;
@@ -102,10 +106,10 @@ float3 LifeCompose(float3 base,int kind,float2 uv,float2 guv,uint e,float3 o,flo
         pixels[4] > .99f && pixels[5] < .01f &&
         pixels[8] > .99f && pixels[9] < .01f &&
         pixels[12] > .45f && pixels[12] < .55f && pixels[13] > .45f && pixels[13] < .55f &&
-        pixels[16] > .99f && pixels[17] < .01f;
+        pixels[16] > .99f && pixels[17] < .01f && pixels[20] > .99f && pixels[21] < .01f;
     context->Unmap(cpu.Get(),0);
     context->ClearState();
-    puts(passed ? "PASS: companion depth order, antialiased panel edges, and Future Room panels with room life off"
+    puts(passed ? "PASS: companion depth order, antialiased panel edges, and near and distant Future Room panels with room life off"
                 : "FAIL: panel depth order, edge coverage or Future Room panels with room life off");
     return passed;
 }
