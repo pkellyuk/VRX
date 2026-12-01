@@ -5305,8 +5305,12 @@ static bool BuildRoomShaderTexts(RoomShaderTexts& out)
     out.eye = std::string("#define ROOM_LOOK 0\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeLook = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeStands = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 1\n") + eyeHead + eyeBody;
-    // Preserve the existing variants' source and cache keys. The loft shares the
-    // screen classifier and overlay composition, but shades its own surroundings.
+    // Preserve the existing variants' source and cache keys. The loft always
+    // projects the game screen together with its floating panels and surroundings.
+    const std::string flatScreenGuard = "if ((lifeFlags & 140) == 0 || d.z == 0) return false;";
+    const size_t flatScreenAt = eyeBody.find(flatScreenGuard);
+    if (flatScreenAt == std::string::npos) return false;
+    eyeBody.replace(flatScreenAt, flatScreenGuard.size(), "if (d.z == 0) return false;");
     const size_t loftAt = eyeBody.find("// room.h RoomSampleColour with the v11 controls");
     const size_t composeEnd = eyeBody.rfind("#if ROOM_LOOK\n    if ((lifeFlags & 190) != 0)");
     const size_t composeAt = eyeBody.rfind("    if (agree)\n", composeEnd);
@@ -8846,7 +8850,9 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         RoomTheatre seatLayout;
         const float caseDistance = theatreCase && RoomTheatreSeat(kRoomSeatMiddle, seatLayout) ? seatLayout.distance : ScreenAnchor::distance;
         Cylinder cyl;
-        if (curvedCase && (!BuildCylinder(width, height, caseDistance, 1.0f, cyl) || !cyl.curved)) { Log("SelfTestRoom[%s]: FAIL cylinder", name); return false; }
+        if ((curvedCase || futureCase) &&
+            (!BuildCylinder(width, height, caseDistance, curvedCase ? 1.0f : 0.0f, cyl) || cyl.curved != curvedCase))
+        { Log("SelfTestRoom[%s]: FAIL screen geometry", name); return false; }
         RoomInputs in;
         in.W = width; in.H = height; in.eye[1] = 0.05f; in.eye[2] = caseDistance; in.cyl = cyl; in.env = envIdx; in.seat = kRoomSeatMiddle;
         Room room;
@@ -8867,7 +8873,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
             { Log("SelfTestRoom[%s]: FAIL the stands' mesh or id buffer", name); return false; }
         }
         RoomView view;
-        view.flatLayer = !curvedCase; view.W = width; view.H = height; view.glowOn = true;
+        view.flatLayer = !curvedCase && !futureCase; view.W = width; view.H = height; view.glowOn = true;
         view.glowHalfW = 0.5f * width + margin; view.glowHalfH = 0.5f * height + margin; view.dither = true; view.cyl = cyl;
         RoomLook look;
         if (lightCase || lookCase || envCase) { look.light = lightPercent; look.lightRgb = kRoomLightDefault; }
@@ -9128,8 +9134,8 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
             if (app.opt.doDump && !DumpRoomEyes(name, lookCase || envCase ? di : -1, got)) return false;
             if (futureCase)
             {
-                // The loft is drawn by its dedicated eye shader. Check both images for
-                // scene coverage and the flat projection's reserved game-screen footprint.
+                // Check both images for scene coverage and verify that zero curvature
+                // still draws the game picture with all room-life effects disabled.
                 bool rendered = true;
                 for (const auto& eye : got)
                 {
@@ -9140,8 +9146,19 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                 }
                 if (!curvedCase && di == 0)
                 {
-                    const size_t center = ((size_t)(TEST_EYE_H / 2) * TEST_EYE_W + TEST_EYE_W / 2) * 4;
-                    rendered = rendered && got[0][center] == 0 && got[0][center + 1] == 0 && got[0][center + 2] == 0;
+                    const int x = TEST_EYE_W / 2, y = TEST_EYE_H / 2;
+                    const size_t center = ((size_t)y * TEST_EYE_W + x) * 4;
+                    float o[3], d[3], expected[4];
+                    CurveRay(cc, 0, x + 0.5f, y + 0.5f, o, d);
+                    const float t = -o[2] / d[2];
+                    const RgbaImage pic{ pictures[0].data(), W, H, W * 4 };
+                    bool screenMatch = SampleRgba(pic, (o[0] + t * d[0]) / width + 0.5f,
+                                                  0.5f - (o[1] + t * d[1]) / height, expected);
+                    if (screenMatch)
+                        for (int ch = 0; ch < 3; ch++)
+                            screenMatch = screenMatch && std::abs(got[0][center + ch] - expected[ch] * 255.0f) <= 2.0f;
+                    Log("SelfTestRoom[%s]: projected game picture with room life off %s", name, screenMatch ? "PASS" : "FAIL");
+                    rendered = rendered && screenMatch;
                 }
                 Log("SelfTestRoom[%s]: loft views %c %s", name, 'A' + di, rendered ? "PASS" : "FAIL");
                 if (!rendered) return false;
@@ -11050,7 +11067,8 @@ static void RunFrameLoop(App& app)
             RoomLifeSettings activeLife = app.opt.life;
             if (!app.controllerMenu.VrexEnabled()) activeLife.vrex = 0;
             const bool lifeProjection = roomOn && ((activeLife.flags & 12) != 0 || activeLife.vrex != 0);
-            const bool projectionScreen = curvedScreen || lifeProjection;
+            const bool futureProjection = roomOn && room.env == kRoomEnvFuture;
+            const bool projectionScreen = curvedScreen || lifeProjection || futureProjection;
             const bool roomFlat = roomOn && !projectionScreen;
             roomLife.EnableAudio(roomOn && (app.opt.life.flags & 1) != 0);
             if (app.opt.headLocked && (app.opt.curve > 0 || app.opt.ambilight || app.opt.worldColor != 0) && !headLockedNoticeLogged)
@@ -11086,10 +11104,8 @@ static void RunFrameLoop(App& app)
                         app.opt.freezePose ? ", pose re-captured and frozen" : "");
             }
 
-            // A curved screen is drawn into its own eye buffers; a flat one is the
-            // warped pair itself, placed by the compositor as quads.
-            // With the room on, a flat screen stays the compositor's quads and the room is
-            // a projection layer under them, drawn at half size into the eye buffers.
+            // Projected screens go into the eye buffers. The other flat screens use
+            // compositor quads above the room, which is drawn at half size.
             XrReadyImage colorImage, depthImage, eyeImage;
             const bool needEyes = projectionScreen || roomFlat;
             bool ok = true;
@@ -11339,10 +11355,8 @@ static void RunFrameLoop(App& app)
                             helperAnchored,{anchorLocal.x,anchorLocal.y,anchorLocal.z},helperRoam);
                         roomLife.SetVrexAppearance(app.controllerMenu.VrexAvatar(),app.controllerMenu.VrexShellRgb());
                         roomLife.Fill(rc, room, activeLife, (float)dt, reset);
-                        // A projected Future Room can draw complete panels in the eye pass
-                        // even without a companion. Flat playback still needs its panel layers
-                        // above the separate game-screen quad.
-                        if (projectionScreen && (room.env == kRoomEnvFuture || (activeLife.vrex && (rc.lifeFlags & 190) != 0)))
+                        // Future Room draws complete panels in the eye pass even without Vrex.
+                        if (futureProjection || (projectionScreen && activeLife.vrex && (rc.lifeFlags & 190) != 0))
                             compositedPanels = app.controllerMenu.CopyVrexPanelPlanes(rc, screen.pose);
                         memcpy(app.roomCbMapped + (size_t)ring * sizeof(RoomConstants), &rc, sizeof(rc));
                         roomCb = app.roomCbUp->GetGPUVirtualAddress() + (UINT64)ring * sizeof(RoomConstants);
