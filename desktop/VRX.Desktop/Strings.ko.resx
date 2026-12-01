@@ -364,6 +364,9 @@
   <data name="EnvironmentStarship" xml:space="preserve">
     <value>우주선 영화관</value>
   </data>
+  <data name="EnvironmentFuture" xml:space="preserve">
+    <value>미래의 라운지</value>
+  </data>
   <data name="Seat" xml:space="preserve">
     <value>좌석</value>
   </data>

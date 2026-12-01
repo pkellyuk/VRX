@@ -78,7 +78,8 @@ inline bool ParseDesktopSettings(const std::string& text, DesktopSettings& resul
     s.version = version;
     if (input >> tail) return false;
     auto between = [](float v, float lo, float hi) { return std::isfinite(v) && v >= lo && v <= hi; };
-    if (magic != "VRX" || version < 1 || version > 21 || s.env < 0 || s.env > (version >= 19 ? 8 : 3) || s.seat < 0 || s.seat > 2 || s.layer < 0 || s.layer > 1 || s.showDepthMap < 0 || s.showDepthMap > 1 || s.refine < 0 || s.refine > 1 || s.thin < 0 || s.thin > 1 || s.edge < 0 || s.edge > 15 || s.edgeSteps < 0 || s.edgeSteps > 1 || s.edgeStepMin < 5 || s.edgeStepMin > 60 || s.widen < 0 || s.widen > 300 || s.steady < 0 || s.steady > 1 || s.fuse < 0 || s.fuse > 1 || s.delayed < 0 || s.delayed > 1 ||
+    const int maxEnvironment = version >= 21 ? 9 : (version >= 19 ? 8 : 3);
+    if (magic != "VRX" || version < 1 || version > 21 || s.env < 0 || s.env > maxEnvironment || s.seat < 0 || s.seat > 2 || s.layer < 0 || s.layer > 1 || s.showDepthMap < 0 || s.showDepthMap > 1 || s.refine < 0 || s.refine > 1 || s.thin < 0 || s.thin > 1 || s.edge < 0 || s.edge > 15 || s.edgeSteps < 0 || s.edgeSteps > 1 || s.edgeStepMin < 5 || s.edgeStepMin > 60 || s.widen < 0 || s.widen > 300 || s.steady < 0 || s.steady > 1 || s.fuse < 0 || s.fuse > 1 || s.delayed < 0 || s.delayed > 1 ||
         s.subpixel < 0 || s.subpixel > 1 || s.curve < 0 || s.curve > 100 || s.ambilight < 0 || s.ambilight > 1 ||
         s.ambiStrength < 0 || s.ambiStrength > 100 || s.worldColor < 0 || s.worldColor > 0xFFFFFF || s.room < 0 || s.room > 100 ||
         s.roomGlass < 0 || s.roomGlass > 100 || s.roomReflect < 0 || s.roomReflect > 100 || s.roomLight < 0 || s.roomLight > 100 ||

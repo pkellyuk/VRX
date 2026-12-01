@@ -364,6 +364,9 @@
   <data name="EnvironmentStarship" xml:space="preserve">
     <value>Raumschiffkino</value>
   </data>
+  <data name="EnvironmentFuture" xml:space="preserve">
+    <value>Raum der Zukunft</value>
+  </data>
   <data name="Seat" xml:space="preserve">
     <value>Sitzplatz</value>
   </data>

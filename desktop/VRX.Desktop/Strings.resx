@@ -140,6 +140,7 @@
   <data name="EnvironmentHell" xml:space="preserve"><value>Hell</value></data>
   <data name="EnvironmentCyberpunk" xml:space="preserve"><value>Cyberpunk neon cinema</value></data>
   <data name="EnvironmentStarship" xml:space="preserve"><value>Starship cinema</value></data>
+  <data name="EnvironmentFuture" xml:space="preserve"><value>Future Room</value></data>
   <data name="Seat" xml:space="preserve"><value>Seat</value></data>
   <data name="SeatTip" xml:space="preserve"><value>Where you sit in the cinema with seats. It sets how far away the screen is: the front row 4.6 m away, the middle 7.5 m and the back row 11.4 m. The hall stays the same whatever the screen's width, so Width makes the screen look bigger or smaller from your seat, as a bigger or smaller screen in the same cinema would (at the default 5.7 m the rows are about 0.8, 1.3 and 2 screen widths away). The rows rise behind you, so you look over the seats in front. A seat further back also shows the picture's depth more gently. While you are seated the Distance slider rests and keeps its value. Applies live; saved per game.</value></data>
   <data name="SeatFront" xml:space="preserve"><value>Front row</value></data>

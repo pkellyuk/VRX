@@ -187,6 +187,7 @@
         <ComboBoxItem Content="{l:Tr EnvironmentHell}"/>
         <ComboBoxItem Content="{l:Tr EnvironmentCyberpunk}"/>
         <ComboBoxItem Content="{l:Tr EnvironmentStarship}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentFuture}"/>
        </ComboBox>
       </DockPanel>
       <DockPanel x:Name="SeatRow" Margin="0,0,0,10" Visibility="Collapsed">

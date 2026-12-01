@@ -818,6 +818,10 @@ static void TestDesktopControl()
         Check(!ParseDesktopSettings(lifePrefix+bad,settings),"invalid or incomplete v20 snapshot rejected");
     std::string layersPrefix=lifePrefix;layersPrefix.replace(0,6,"VRX 21");
     Check(ParseDesktopSettings(layersPrefix+"63 11 165 24 175 90 4095 275 1 1",settings) && settings.lifeLayers==4095 && settings.lifeReactivity==275 && settings.beamReactions==1 && settings.vrex==1,"v21 layers, reactivity, beam reactions and Vrex");
+    const std::string futurePrefix = "VRX 21 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 ";
+    Check(ParseDesktopSettings(futurePrefix + "9 1 0 0 255 12 100 40 1 100 1 0", settings) && settings.env == kRoomEnvFuture,
+          "v21 transports Future Room through live desktop settings");
+    Check(!ParseDesktopSettings(futurePrefix + "10 1 0 0 255 12 100 40 1 100 1 0", settings), "v21 rejects unknown environment");
     for(const char* bad : {"4096 100 1 0", "1 301 1 0", "1 100 2 0", "1 100 1 2", "1 100 1", "1 100 1 0 1"})
         Check(!ParseDesktopSettings(layersPrefix+"0 0 255 12 100 40 "+bad,settings),"invalid v21 settings rejected");
     Check(!ParseDesktopSettings("VRX 20 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 4 1", settings), "v20 missing room life values rejected");
@@ -2772,8 +2776,8 @@ static void TestRoom()
             }
     }
 
-    // ---- the constant buffer: 512 bytes, v10's rows as they were, rows 17-20 the eye pass's
-    // reciprocals and the screen's box, the other v11 rows zero until their steps
+    // The full constant buffer preserves v10's rows and zero-initializes the later
+    // environment, seating, room life and floating-panel fields when they are off.
     {
         RoomView view;
         view.W = in.W; view.H = in.H; view.glowOn = true; view.glowHalfW = glowHalfW; view.glowHalfH = glowHalfH;
@@ -2789,9 +2793,8 @@ static void TestRoom()
         for (int ch = 0; ch < 3; ch++) rest = rest && rc.bounceRgb[ch] == rc.bounceScale;
         rest = rest && rc.bounceRgb[3] == 0;
         for (size_t i = offsetof(RoomConstants, sconcePitch); i < sizeof(RoomConstants); i++) rest = rest && bytes[i] == 0;
-        Check(sizeof(RoomConstants) == 2560 && offsetof(RoomConstants, glass) == 176 && rest,
-            "RoomConstants is 2560 bytes; rows 11 and 16 and the padding of row 20 are zero with the controls at 0, the room's rows 21-31 white, its bounce and zero, "
-            "and the theatre, room life and padding zero");
+        Check(sizeof(RoomConstants) == 3072 && offsetof(RoomConstants, glass) == 176 && rest,
+            "RoomConstants is 3072 bytes; the disabled room, theatre, room life and panel fields and padding are zero");
         Check(rc.pitchSide == room.pitchSide && rc.pitchBack == room.pitchBack && rc.transomY == room.transomY && !RoomLookOn(rc),
             "row 12 carries the frames' bays and crossbar; with the controls at 0 flags 16 and 64 are clear (the plain eye pass)");
         Check(rc.X == room.X && rc.zSide == room.zSide && rc.glowBlock == (uint32_t)layout.block && rc.emitters == (uint32_t)layout.count() &&

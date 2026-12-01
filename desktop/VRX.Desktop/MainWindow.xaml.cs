@@ -1767,7 +1767,7 @@ public partial class MainWindow : Window
             new Profile { RoomSeat = Profile.SeatCount }.Valid() || new Profile { RoomSeat = -1 }.Valid() || !new Profile { RoomEnvironment = Profile.EnvironmentTheatre }.Valid() ||
             new Profile { RoomEnvironment = Profile.EnvironmentCount }.Valid())
             throw new Exception("The theatre and its seat: the middle by default and for old profiles, last in the snapshot, the seat 0 to 2 and the environment in range");
-        foreach (int themedEnvironment in new[] { Profile.EnvironmentDungeon, Profile.EnvironmentHell, Profile.EnvironmentCyberpunk, Profile.EnvironmentStarship })
+        foreach (int themedEnvironment in new[] { Profile.EnvironmentDungeon, Profile.EnvironmentHell, Profile.EnvironmentCyberpunk, Profile.EnvironmentStarship, Profile.EnvironmentFuture })
             if (!new Profile { RoomEnvironment = themedEnvironment }.Valid() ||
                 !new Profile { RoomEnvironment = themedEnvironment }.Control(0,0,false).TrimEnd().EndsWith($" {themedEnvironment} 1 0 0 255 12 100 40 1 100 1 0"))
                 throw new Exception("Themed rooms must be valid saved profiles and reach the engine through control snapshots");
@@ -1927,11 +1927,11 @@ public partial class MainWindow : Window
             if (ReadProfile().RoomEnvironment != cinemaEnvironment || SeatRow.Visibility != Visibility.Visible || !Seated || DistanceSlider.IsEnabled || !LightSlider.IsEnabled || GlassSlider.IsEnabled)
                 throw new Exception("The futuristic cinemas must have real seating, seat-based distance and adjustable lighting");
         }
-        foreach (int themedEnvironment in new[] { Profile.EnvironmentDungeon, Profile.EnvironmentHell })
+        foreach (int themedEnvironment in new[] { Profile.EnvironmentDungeon, Profile.EnvironmentHell, Profile.EnvironmentFuture })
         {
             EnvironmentList.SelectedIndex = themedEnvironment;
             if (ReadProfile().RoomEnvironment != themedEnvironment || !LightSlider.IsEnabled || GlassSlider.IsEnabled || SeatRow.Visibility != Visibility.Collapsed)
-                throw new Exception("Dungeon and Hell must be selectable with lighting and without cinema seating or glass");
+                throw new Exception("Non-seated themed environments must be selectable with lighting and without the plain room's glass controls");
         }
         EnvironmentList.SelectedIndex = Profile.EnvironmentLounge;
         FollowCheck.IsChecked = true;

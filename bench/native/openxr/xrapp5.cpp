@@ -169,6 +169,7 @@ using Microsoft::WRL::ComPtr;
 #include "ambilight.h"
 #include "screen_curve.h"
 #include "room.h"
+#include "room_future_loft.h"
 #include "room_life.h"
 #include "room_life_shader.h"
 #include "floating_panel_shader.h"
@@ -623,6 +624,7 @@ struct App
     ComPtr<ID3D12RootSignature> roomRootSig, curveRoomRootSig;
     ComPtr<ID3D12PipelineState> roomEmitPso, roomLightPso, curveRoomPso;
     ComPtr<ID3D12PipelineState> curveRoomLookPso;        // the room's eye pass with the v11 controls' code (RoomEyePso)
+    ComPtr<ID3D12PipelineState> curveFutureRoomPso;      // Future Room's dome, furnishings and exterior
     ComPtr<ID3D12PipelineState> curveRoomStandsPso;      // ... and the theatre's stands (ROOM_STANDS; RoomEyePso)
     ComPtr<ID3D12RootSignature> standsRootSig;           // the stands' raster (InitStandsRaster)
     ComPtr<ID3D12PipelineState> standsPso;
@@ -1020,7 +1022,7 @@ static bool ParseArgs(int argc, char** argv, Options* opt)
                 if (!_stricmp(name, kRoomEnvNames[k])) env = k;
             if (!_stricmp(name, "openair") || !_stricmp(name, "open-air")) env = kRoomEnvOpenAir;
             if (env < 0 && name[0] >= '0' && name[0] <= '9' && name[1] == 0) env = name[0] - '0';
-            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk or starship (or 0-8): %s", a); return false; }
+            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk, starship or future-room (or 0-9): %s", a); return false; }
             opt->roomEnv = env;
             continue;
         }
@@ -4630,7 +4632,10 @@ struct UnpackConstants                  // must match cbuffer C in kUnpackHlsl
     uint32_t sw, sh, pitch, dw, dh, normalize, pad0, pad1;
 };
 
-static bool CompileCs(const char* name, const char* src, ComPtr<ID3DBlob>& out, const char* target = nullptr);
+static constexpr UINT kShaderFlags = D3DCOMPILE_OPTIMIZATION_LEVEL3;
+// The loft's procedural scene and optional room overlays compile more quickly at level 1.
+static constexpr UINT kFutureRoomShaderFlags = D3DCOMPILE_OPTIMIZATION_LEVEL1;
+static bool CompileCs(const char* name, const char* src, ComPtr<ID3DBlob>& out, const char* target = nullptr, UINT shaderFlags = kShaderFlags);
 static bool InitStandsRaster(App& app);
 
 // Copy queue, frame buffer and unpack pipeline for the frame-transfer path.
@@ -4722,7 +4727,6 @@ static void ReleaseFrameTransfer(App& app)
 // that does not check out is ignored and the shader is compiled.
 static const char* const kShaderEntry = "main";
 static const char* const kShaderTarget = "cs_5_0";
-static const UINT kShaderFlags = D3DCOMPILE_OPTIMIZATION_LEVEL3;
 static const char kShaderFileMagic[8] = { 'V', 'R', 'X', 'C', 'S', 'O', '0', '1' };
 static const size_t kShaderFileHeader = sizeof(kShaderFileMagic) + 32;
 
@@ -4953,7 +4957,7 @@ static bool StoreCachedShader(const std::filesystem::path& dir, const std::wstri
 
 // Compiles one compute shader (entry main, cs_5_0), or loads it from the cache.
 // Re-entrant: InitShaders and the pre-warm compile on several threads.
-static bool CompileCs(const char* name, const char* src, ComPtr<ID3DBlob>& out, const char* target)
+static bool CompileCs(const char* name, const char* src, ComPtr<ID3DBlob>& out, const char* target, UINT shaderFlags)
 {
     if (!name || !src) { Log("CompileCs: FAIL no %s", !name ? "name" : "source"); return false; }
     if (!target) target = kShaderTarget;
@@ -4971,7 +4975,7 @@ static bool CompileCs(const char* name, const char* src, ComPtr<ID3DBlob>& out, 
     }
     const size_t srcLen = strlen(src);
     g_shaderCache.shaders++;
-    key += std::string("\nname ") + name + "\nentry " + kShaderEntry + "\ntarget " + target + "\nflags " + std::to_string(kShaderFlags) +
+    key += std::string("\nname ") + name + "\nentry " + kShaderEntry + "\ntarget " + target + "\nflags " + std::to_string(shaderFlags) +
            "\nmacros none\nsource " + std::to_string(srcLen) + "\n";
     key.append(src, srcLen);
     uint8_t digest[32];
@@ -4997,7 +5001,7 @@ static bool CompileCs(const char* name, const char* src, ComPtr<ID3DBlob>& out, 
 
     Log("CompileCs[%s]: not cached - compiling (%zu-byte source)", name, srcLen);
     ComPtr<ID3DBlob> err;
-    HRESULT hr = D3DCompile(src, srcLen, name, nullptr, nullptr, kShaderEntry, target, kShaderFlags, 0, &out, &err);
+    HRESULT hr = D3DCompile(src, srcLen, name, nullptr, nullptr, kShaderEntry, target, shaderFlags, 0, &out, &err);
     if (err && err->GetBufferSize() > 1) Log("CompileCs[%s]: compiler says: %s", name, (const char*)err->GetBufferPointer());
     if (FAILED(hr) || !out) { Log("CompileCs[%s]: FAIL 0x%08X", name, (unsigned)hr); return false; }
     const long long micros = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
@@ -5270,7 +5274,7 @@ static std::string AmbiRingShaderText()
 // the shader-cache pre-warm, so that both compile exactly the same text.
 struct RoomShaderTexts
 {
-    std::string eye, eyeLook, eyeStands, light, emit, mirror;
+    std::string eye, eyeLook, eyeStands, futureLoft, light, emit, mirror;
     size_t defineCount = 0, defineBytes = 0;
 };
 
@@ -5301,6 +5305,16 @@ static bool BuildRoomShaderTexts(RoomShaderTexts& out)
     out.eye = std::string("#define ROOM_LOOK 0\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeLook = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeStands = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 1\n") + eyeHead + eyeBody;
+    // Preserve the existing variants' source and cache keys. The loft shares the
+    // screen classifier and overlay composition, but shades its own surroundings.
+    const size_t loftAt = eyeBody.find("// room.h RoomSampleColour with the v11 controls");
+    const size_t composeEnd = eyeBody.rfind("#if ROOM_LOOK\n    if ((lifeFlags & 190) != 0)");
+    const size_t composeAt = eyeBody.rfind("    if (agree)\n", composeEnd);
+    if (loftAt == std::string::npos || composeAt == std::string::npos || composeEnd == std::string::npos ||
+        loftAt >= composeAt || composeAt >= composeEnd) return false;
+    eyeBody.replace(composeAt, composeEnd - composeAt, kFutureLoftComposeHlsl);
+    eyeBody.insert(loftAt, kFutureLoftHlsl);
+    out.futureLoft = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.light = std::string("#define ROOM_REGISTER b0\n") + roomDefines + kRoomCbufferHlsl + kRoomGeomHlsl + kRoomHlsl;
     out.emit = std::string("#define ROOM_EMIT 1\n") + out.light;
     out.mirror = std::string("#define ROOM_MIRROR 1\n") + out.light;
@@ -5314,6 +5328,7 @@ struct ShaderJob
 {
     std::string name;
     std::string text;
+    UINT flags = kShaderFlags;
 };
 
 static bool EngineShaderJobs(std::vector<ShaderJob>& out)
@@ -5333,6 +5348,7 @@ static bool EngineShaderJobs(std::vector<ShaderJob>& out)
     out.push_back({ "curve-room.hlsl", room.eye });
     out.push_back({ "curve-room-look.hlsl", room.eyeLook });
     out.push_back({ "curve-room-stands.hlsl", room.eyeStands });
+    out.push_back({ "curve-future-room.hlsl", room.futureLoft, kFutureRoomShaderFlags });
     out.push_back({ "room-light.hlsl", room.light });
     out.push_back({ "room-emit.hlsl", room.emit });
     out.push_back({ "room-mirror.hlsl", room.mirror });
@@ -5473,20 +5489,22 @@ static bool InitShaders(App& app)
     const std::string& roomLightText = room.light;
     const std::string& roomEmitText = room.emit;
     const std::string& roomMirrorText = room.mirror;
-    ComPtr<ID3DBlob> roomEyeCs, roomEyeLookCs, roomEyeStandsCs, roomLightCs, roomEmitCs, roomMirrorCs;
+    ComPtr<ID3DBlob> roomEyeCs, roomEyeLookCs, roomEyeStandsCs, futureLoftCs, roomLightCs, roomEmitCs, roomMirrorCs;
     // The eye passes with the v11 controls and with the theatre's stands compile on their own
     // threads (D3DCompile is re-entrant), so that they do not add their seconds to every start.
-    bool lookCompiled = false, standsCompiled = false;
+    bool lookCompiled = false, standsCompiled = false, futureCompiled = false;
     std::thread lookCompile([&]() { lookCompiled = CompileCs("curve-room-look.hlsl", roomEyeLookText.c_str(), roomEyeLookCs); });
     std::thread standsCompile([&]() { standsCompiled = CompileCs("curve-room-stands.hlsl", roomEyeStandsText.c_str(), roomEyeStandsCs); });
+    std::thread futureCompile([&]() { futureCompiled = CompileCs("curve-future-room.hlsl", room.futureLoft.c_str(), futureLoftCs, nullptr, kFutureRoomShaderFlags); });
     const bool roomCompiled = CompileCs("curve-room.hlsl", roomEyeText.c_str(), roomEyeCs) &&
                               CompileCs("room-light.hlsl", roomLightText.c_str(), roomLightCs) &&
                               CompileCs("room-emit.hlsl", roomEmitText.c_str(), roomEmitCs) &&
                               CompileCs("room-mirror.hlsl", roomMirrorText.c_str(), roomMirrorCs);
     lookCompile.join();
     standsCompile.join();
-    if (!roomCompiled || !lookCompiled || !standsCompiled)
-    { Log("InitShaders: FAIL room shaders (look eye pass %s, stands eye pass %s)", lookCompiled ? "ok" : "failed", standsCompiled ? "ok" : "failed"); return false; }
+    futureCompile.join();
+    if (!roomCompiled || !lookCompiled || !standsCompiled || !futureCompiled)
+    { Log("InitShaders: FAIL room shaders (look %s, stands %s, future room %s)", lookCompiled ? "ok" : "failed", standsCompiled ? "ok" : "failed", futureCompiled ? "ok" : "failed"); return false; }
     if (!MakeCurveRootSig(app, app.curveRoomRootSig, true)) return false;
     if (!MakeRoomRootSig(app, app.roomRootSig)) return false;
     pd.pRootSignature = app.curveRoomRootSig.Get();
@@ -5494,6 +5512,8 @@ static bool InitShaders(App& app)
     if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&app.curveRoomPso)))) { Log("InitShaders: FAIL room eye PSO"); return false; }
     pd.CS = { roomEyeLookCs->GetBufferPointer(), roomEyeLookCs->GetBufferSize() };
     if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&app.curveRoomLookPso)))) { Log("InitShaders: FAIL room look eye PSO"); return false; }
+    pd.CS = { futureLoftCs->GetBufferPointer(), futureLoftCs->GetBufferSize() };
+    if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&app.curveFutureRoomPso)))) { Log("InitShaders: FAIL future room eye PSO"); return false; }
     pd.CS = { roomEyeStandsCs->GetBufferPointer(), roomEyeStandsCs->GetBufferSize() };
     if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&app.curveRoomStandsPso)))) { Log("InitShaders: FAIL room stands eye PSO"); return false; }
     if (!InitStandsRaster(app)) return false;
@@ -5627,7 +5647,7 @@ static bool WarmShaderCache(const std::wstring& folder)
         threads.emplace_back([&jobs, &blobs, &ok, i]()
         {
             g_threadName = "warm";
-            ok[i] = CompileCs(jobs[i].name.c_str(), jobs[i].text.c_str(), blobs[i]) ? 1 : 0;
+            ok[i] = CompileCs(jobs[i].name.c_str(), jobs[i].text.c_str(), blobs[i], nullptr, jobs[i].flags) ? 1 : 0;
         });
     }
     for (auto& t : threads) t.join();
@@ -6012,6 +6032,7 @@ static bool RecordRoomLight(App& app, UINT srcDescIndex, D3D12_GPU_VIRTUAL_ADDRE
 // controls' code, even when it is not run, would slow. Null if they are not built.
 static ID3D12PipelineState* RoomEyePso(const App& app, const RoomConstants& rc)
 {
+    if (rc.env == kRoomEnvFuture) return app.curveFutureRoomPso.Get();
     if (rc.standsRows > 0) return app.curveRoomStandsPso.Get();
     return RoomLookOn(rc) ? app.curveRoomLookPso.Get() : app.curveRoomPso.Get();
 }
@@ -8763,6 +8784,24 @@ static bool ReadbackMirror(App& app, int w, int h, RoomMirror& out)
     return true;
 }
 
+static bool DumpRoomEyes(const char* name, int dispatch, const std::vector<std::vector<unsigned char>>& eyes)
+{
+    char path[64];
+    if (dispatch >= 0) snprintf(path, sizeof(path), "room-eyes-%s-%c.ppm", name, 'a' + dispatch);
+    else snprintf(path, sizeof(path), "room-eyes-%s.ppm", name);
+    FILE* file = nullptr;
+    if (fopen_s(&file, path, "wb") || !file) return false;
+    fprintf(file, "P6\n%d %d\n255\n", TEST_EYE_W * VIEWS, TEST_EYE_H);
+    for (int y = 0; y < TEST_EYE_H; ++y)
+        for (uint32_t e = 0; e < VIEWS; ++e)
+            for (int x = 0; x < TEST_EYE_W; ++x)
+                fwrite(eyes[e].data() + ((size_t)y * TEST_EYE_W + x) * 4, 1, 3, file);
+    bool ok = !ferror(file);
+    if (fclose(file) != 0) ok = false;
+    if (ok) Log("SelfTestRoom[%s]: wrote %s", name, path);
+    return ok;
+}
+
 static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
 {
     if (!app.roomEmitPso || !app.roomMirrorPso || !app.roomMirror || !app.curveRoomPso || !app.curveRoomLookPso ||
@@ -8792,10 +8831,10 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
     // tiles, glass, the reflections and the mirror picture). Then {flat, curved} x {cinema,
     // open air, lounge} (XENV.md), each with the room light at 50% (which the open air has
     // not), in two dispatches that between them see each environment's details.
-    for (int ci = 0; ci < 22; ci++)
+    for (int ci = 0; ci < 24; ci++)
     {
         const int envIdx = ci >= 18 ? kRoomEnvCyberpunk+(ci-18)/2 : (ci >= 14 ? (ci < 16 ? kRoomEnvDungeon : kRoomEnvHell) : (ci >= 12 ? kRoomEnvTheatre : (ci >= 6 ? (ci - 6) % 3 + 1 : kRoomEnvRoom)));
-        const bool envCase = envIdx != kRoomEnvRoom, theatreCase = RoomHasSeats(envIdx);
+        const bool envCase = envIdx != kRoomEnvRoom, theatreCase = RoomHasSeats(envIdx), futureCase = envIdx == kRoomEnvFuture;
         const bool curvedCase = ci >= 14 ? (ci%2 == 1) : (theatreCase ? ci == 13 : (envCase ? ci >= 9 : ci >= 3)), lightCase = !envCase && ci % 3 == 1, lookCase = !envCase && ci % 3 == 2;
         const bool envLight = envCase && envIdx != kRoomEnvOpenAir;
         char name[32];
@@ -8833,7 +8872,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         if (lookCase) { look.glass = glassPercent; look.reflect = reflectPercent; }
         look.env = envIdx;
         const RoomShading shading = MakeRoomShading(room, roomPercent, world, width * height, look);
-        const RoomConstants rc = MakeRoomConstants(room, shading, layout, view, W, H, 1.0f);
+        RoomConstants rc = MakeRoomConstants(room, shading, layout, view, W, H, 1.0f);
         if (rc.env != (uint32_t)envIdx || RoomLookOn(rc) != (lightCase || lookCase || envCase))
         { Log("SelfTestRoom[%s]: FAIL the environment is %u (look %s)", name, rc.env, RoomLookOn(rc) ? "on" : "off"); return false; }
         if ((lightCase || lookCase || envLight) != ((rc.flags & kRoomFlagLight) != 0) || (!room.lightValid && envIdx != kRoomEnvOpenAir))
@@ -9054,7 +9093,8 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                     { { 0, -15, 85, -10 }, { 180, 45, -85, -40 } },
                     { { 0, -15, 85, -10 }, { 180, 45, -85, -40 } },
                     { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
-                    { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } } };
+                    { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
+                    { { 0, 0, 69, -10 }, { 180, -23, -58, 18 } } };
                 static_assert(std::size(kEnvViews)==kRoomEnvCount-1,"Every environment needs explicit render-test viewpoints");
                 const float* v = kEnvViews[envIdx - 1][di];
                 eyes[0] = XrPosef{ YawPitch(v[0], v[1]), { 0, 1.55f, 0 } };
@@ -9062,11 +9102,17 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
             }
             cc = MakeCurveConstants(cyl, screenPose, eyes, fov, TEST_EYE_W, TEST_EYE_H, false, 2.0f * view.glowHalfW, 2.0f * view.glowHalfH, world, true);
             WaitFence(app, app.fenceVal);
+            if (futureCase)
+            {
+                rc.lifeTime = di == 0 ? 15.0f : 24.0f;
+                memcpy(app.roomCbMapped + (size_t)RING * sizeof(RoomConstants), &rc, sizeof(rc));
+            }
             app.cmdAlloc[0]->Reset();
             app.cmdList->Reset(app.cmdAlloc[0].Get(), nullptr);
             Transition(app.cmdList.Get(), t.colorOut.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
             ID3D12PipelineState* eyePso = RoomEyePso(app, rc);
-            if (eyePso != (theatreCase ? app.curveRoomStandsPso.Get() : (lightCase || lookCase || envCase ? app.curveRoomLookPso.Get() : app.curveRoomPso.Get())))
+            if (!eyePso || eyePso != (futureCase ? app.curveFutureRoomPso.Get() : theatreCase ? app.curveRoomStandsPso.Get() :
+                (lightCase || lookCase || envCase ? app.curveRoomLookPso.Get() : app.curveRoomPso.Get())))
             { Log("SelfTestRoom[%s]: FAIL the wrong eye pass for its constants", name); return false; }
             if (theatreCase && !RecordStandsRaster(app, app.standsTest, app.standsMeshUp[1].Get(), standsVerts, cc))
             { Log("SelfTestRoom[%s]: FAIL the stands' raster", name); return false; }
@@ -9077,6 +9123,28 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
             got.clear();
             if (!ReadbackRgba(app, app.testEyeOut.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, got) || got.size() != VIEWS)
             { Log("SelfTestRoom[%s]: FAIL eye readback", name); return false; }
+            if (app.opt.doDump && !DumpRoomEyes(name, lookCase || envCase ? di : -1, got)) return false;
+            if (futureCase)
+            {
+                // The loft is drawn by its dedicated eye shader. Check both images for
+                // scene coverage and the flat projection's reserved game-screen footprint.
+                bool rendered = true;
+                for (const auto& eye : got)
+                {
+                    size_t midtones = 0;
+                    for (size_t p = 0; p < eye.size(); p += 4)
+                        if (eye[p] > 48 && eye[p] < 249 && eye[p + 1] > 40 && eye[p + 2] > 40) ++midtones;
+                    rendered = rendered && midtones > 20 * oneEyePercent;
+                }
+                if (!curvedCase && di == 0)
+                {
+                    const size_t center = ((size_t)(TEST_EYE_H / 2) * TEST_EYE_W + TEST_EYE_W / 2) * 4;
+                    rendered = rendered && got[0][center] == 0 && got[0][center + 1] == 0 && got[0][center + 2] == 0;
+                }
+                Log("SelfTestRoom[%s]: loft views %c %s", name, 'A' + di, rendered ? "PASS" : "FAIL");
+                if (!rendered) return false;
+                continue;
+            }
 
             // What the finish drew, from the CPU reference: frames (phi > 0.5), tiled floor,
             // the panel (kappa > 0.5), the ground and the sky beyond the glass.
@@ -9161,22 +9229,6 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                 Log("SelfTestRoom[%s]: look %c %s - frames %zu px (phi > 0.5; needed above %zu), tiled floor %zu, panel %zu (kappa > 0.5), beyond the glass: "
                     "ground %zu, sky %zu, horizon %zu (needed above %zu each: %s)%s", name, 'A' + di, covered ? "covered" : "FAIL not covered", framePx, frameMin,
                     tilePx, lookPanelPx, groundPx, skyPx, horizonPx, onePercent, di == 0 ? "tiles" : "panel, ground and sky", reflText);
-            }
-            if (app.opt.doDump)
-            {
-                char file[64];
-                if (lookCase || envCase) snprintf(file, sizeof(file), "room-eyes-%s-%c.ppm", name, 'a' + di);
-                else snprintf(file, sizeof(file), "room-eyes-%s.ppm", name);
-                FILE* f = nullptr;
-                if (!fopen_s(&f, file, "wb") && f)
-                {
-                    fprintf(f, "P6\n%d %d\n255\n", TEST_EYE_W * 2, TEST_EYE_H);
-                    for (int y = 0; y < TEST_EYE_H; y++)
-                        for (uint32_t e = 0; e < VIEWS; e++)
-                            for (int x = 0; x < TEST_EYE_W; x++) fwrite(got[e].data() + ((size_t)y * TEST_EYE_W + x) * 4, 1, 3, f);
-                    fclose(f);
-                    Log("SelfTestRoom[%s]: wrote %s", name, file);
-                }
             }
         }
         bool framed = false;

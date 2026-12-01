@@ -142,8 +142,8 @@ static const float kRoomReflFootMax = 0.1f;     // the reflected screen's soft e
 // in the eye pass (RoomEnvSurface), all box-filtered over each pixel's footprint like the
 // finish. The room's Glass and Reflections belong to the room alone; the open air has no
 // room light either.
-static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvCount = 9;
-static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship" };
+static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvFuture = 9, kRoomEnvCount = 10;
+static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship", "future-room" };
 inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || environment==kRoomEnvCyberpunk || environment==kRoomEnvStarship; }
 // Each face's colour by environment (front, left, right, floor, ceiling, back), linear.
 static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
@@ -165,6 +165,8 @@ static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
     { { .16f,.17f,.30f }, { .22f,.25f,.40f }, { .22f,.25f,.40f }, { .16f,.19f,.27f }, { .14f,.17f,.26f }, { .22f,.25f,.40f } },
     // starship: cool brushed alloy bulkheads, dark technical flooring
     { { .35f,.43f,.51f }, { .56f,.65f,.73f }, { .56f,.65f,.73f }, { .20f,.26f,.33f }, { .42f,.49f,.58f }, { .56f,.65f,.73f } },
+    // Future Room: a warm mineral floor beneath a predominantly transmissive dome.
+    { { .10f,.09f,.11f }, { .10f,.10f,.13f }, { .10f,.10f,.13f }, { .78f,.60f,.57f }, { .11f,.12f,.17f }, { .10f,.10f,.13f } },
 };
 // THE THEATRE (xenvironments-cinema, XENV.md "Cinema with seats"): the cinema's walls round
 // tiered rows of seats, and you in one of them. Your seat - front, middle or rear - sets the
@@ -2443,7 +2445,7 @@ inline bool RoomEnvSurface(const RoomConstants& rc, int face, float u, float v, 
     if (!o || !d || !Dx || !Dy || !L) return false;
     if (face < 0 || face >= kRoomFaces) return false;
     const int env = (int)rc.env;
-    if (env == kRoomEnvRoom || env >= kRoomEnvCount) return true;
+    if (env == kRoomEnvRoom || env == kRoomEnvFuture || env >= kRoomEnvCount) return true;
     if (env == kRoomEnvOpenAir)
     {
         if (!light) return false;
@@ -3559,7 +3561,7 @@ inline std::string RoomHlslDefines()
     defUint("ROOM_ENV_HELL", (uint32_t)kRoomEnvHell);
     defUint("ROOM_ENV_CYBERPUNK", (uint32_t)kRoomEnvCyberpunk);
     defUint("ROOM_ENV_STARSHIP", (uint32_t)kRoomEnvStarship);
-    defUint("ROOM_ENV_COUNT", (uint32_t)kRoomEnvCount);
+    defUint("ROOM_ENV_COUNT", (uint32_t)kRoomEnvFuture);  // One past the classic environments in EnvSurfaceH.
     def("ROOM_LIGHT_MAX", RoomHlslFloat(kRoomLightMax));
     def("ROOM_MAX_ALBEDO", RoomHlslFloat(kRoomMaxAlbedo));
     def("ROOM_FOLD_PITCH", RoomHlslFloat(kRoomFoldPitch));

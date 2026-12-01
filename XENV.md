@@ -15,6 +15,7 @@ Room section dresses the same room three more ways:
 | **Hell** | Red-black basalt, warped glowing fissures, lava channels in the floor, dark furnace arches with iron bars, massive wall ribs, glowing inscriptions and a hot cracked ceiling. |
 | **Cyberpunk neon cinema** | Tiered blue-black seats, graphite acoustic fins, cyan upright lights, magenta rails and ceiling strips, illuminated city displays, control panels and blue aisle lighting. |
 | **Starship cinema** | Tiered slate-blue seats inside brushed-alloy bulkheads, illuminated structural ribs, technical panels, ceiling vents, hazard markings and framed space-view ports showing stars, nebula haze and a blue planet. |
+| **Future Room** | A glass-domed sky lounge at sunset, with upholstered chaises, soft lighting, a translucent side table and a city emerging through lavender cloud banks. Air traffic occasionally passes above the skyline. |
 
 Dungeon (5) and Hell (6) use the same convex room bounds as Room, including curved
 fronts and floating-window wall constraints. Their architectural relief and fittings
@@ -25,8 +26,8 @@ Materials have no baked-in brightness floor. Sconces and lounge downlights also 
 the unsaturated lamp strength, so they continue to dim across the control's range.
 `room_themes.h` shares the material program between C++ and HLSL so the GPU self-test
 compares the same materials in both eyes. Details filter over pixel footprints.
-The desktop's v19 control snapshot accepts environment values 0–8; older versions
-keep their original ranges. `--room-env=dungeon` and `--room-env=hell` also work.
+The desktop's current control snapshot accepts environment values 0–9. `--room-env=dungeon`
+and `--room-env=hell` also work.
 
 The futuristic cinemas (7 and 8) use the theatre's actual seat mesh, row layout and
 front/middle/back seat selection, with their own upholstery, technical flooring and
@@ -34,9 +35,16 @@ cyan step lights. `room_future.h` shares their materials between C++ and HLSL.
 The starfield is sampled from the view ray, so it stays distant behind the viewports
 as the head moves. Use `--room-env=cyberpunk` or `--room-env=starship` from the command line.
 
-Each is lit by the picture and the ambilight exactly as the room is: the same emitters, the
-same lightmap, the same eye pass. The Room slider still sets how much the surfaces reflect
-(0 is off). The **Room light** is the cinema's sconces and the lounge's downlights and lamps;
+Future Room (9, `--room-env=future-room`) uses a dedicated stereo eye shader for a curved
+canopy that reflects the game picture and the interior's lighting. The city, clouds and
+craft are drawn at separate distances, giving them parallax as you move your head. The
+floor and furnishings receive light from VRX's existing room lightmap. The dome has its
+own glass material and reflections. Select **Future Room** in the Room section's
+**Environment** list with a fixed screen.
+
+The environments share the room's picture and ambilight emitters and lightmap. The
+Room slider still sets how much the surfaces reflect (0 is off). The **Room light** is the
+cinema's sconces and the lounge's downlights and lamps;
 the open air has none. **Glass walls** and **Reflections** belong to the room alone and rest
 in the others. Everything is per game and applies live; picking an environment while the
 room is off turns the room on at 20% so that the choice shows at once. A profile saved before
