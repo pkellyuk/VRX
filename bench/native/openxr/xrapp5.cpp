@@ -9231,6 +9231,15 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                     tilePx, lookPanelPx, groundPx, skyPx, horizonPx, onePercent, di == 0 ? "tiles" : "panel, ground and sky", reflText);
             }
         }
+        if (futureCase)
+        {
+            // Both GPU views passed above. The classic environments' CPU material
+            // coverage counters do not describe the loft's analytic surfaces.
+            const bool lightOk = badEm == 0 && lampExact && badTexel == 0 && lit == litWanted && glowLit > 0 && floorLit;
+            Log("SelfTestRoom[%s]: loft lightmap %s - %zu emitter and %zu texel differences", name, lightOk ? "PASS" : "FAIL", badEm, badTexel);
+            ok = lightOk && ok;
+            continue;
+        }
         bool framed = false;
         if (envCase)
         {
