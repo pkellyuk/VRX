@@ -4611,14 +4611,15 @@ void main(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_G
         }
     }
 #if ROOM_LOOK
-    if ((lifeFlags & 190) != 0)
+    if ((lifeFlags & 190) != 0 || vrexPanelCount > 0)
     {
         float3 lifeO, lifeD;
         Ray(e,(float)id.x+.5,(float)id.y+.5,lifeO,lifeD);
         // Compose once per pixel after the room's four samples. This keeps the
         // ray marcher out of the room material's four-sample branch graph.
-        float companionDepth;
-        col=LifeCompose(col,kind[0],uv[0],guv[0],e,lifeO,lifeD,Dx,Dy,companionDepth);
+        float companionDepth=0;
+        if ((lifeFlags & 190) != 0)
+            col=LifeCompose(col,kind[0],uv[0],guv[0],e,lifeO,lifeD,Dx,Dy,companionDepth);
         if (vrexPanelCount>0)
             col=ComposePanels(col,lifeO,normalize(lifeD),Dx/length(lifeD),Dy/length(lifeD),companionDepth);
     }
@@ -5305,14 +5306,14 @@ static bool BuildRoomShaderTexts(RoomShaderTexts& out)
     out.eye = std::string("#define ROOM_LOOK 0\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeLook = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeStands = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 1\n") + eyeHead + eyeBody;
-    // Preserve the existing variants' source and cache keys. The loft always
-    // projects the game screen together with its floating panels and surroundings.
+    // The loft always projects the game screen together with its floating
+    // panels and surroundings, including at zero curvature.
     const std::string flatScreenGuard = "if ((lifeFlags & 140) == 0 || d.z == 0) return false;";
     const size_t flatScreenAt = eyeBody.find(flatScreenGuard);
     if (flatScreenAt == std::string::npos) return false;
     eyeBody.replace(flatScreenAt, flatScreenGuard.size(), "if (d.z == 0) return false;");
     const size_t loftAt = eyeBody.find("// room.h RoomSampleColour with the v11 controls");
-    const size_t composeEnd = eyeBody.rfind("#if ROOM_LOOK\n    if ((lifeFlags & 190) != 0)");
+    const size_t composeEnd = eyeBody.rfind("#if ROOM_LOOK\n    if ((lifeFlags & 190) != 0 || vrexPanelCount > 0)");
     const size_t composeAt = eyeBody.rfind("    if (agree)\n", composeEnd);
     const size_t overlaysEnd = eyeBody.find("    outEye[", composeEnd);
     if (loftAt == std::string::npos || composeAt == std::string::npos || composeEnd == std::string::npos ||
@@ -6033,14 +6034,13 @@ static bool RecordRoomLight(App& app, UINT srcDescIndex, D3D12_GPU_VIRTUAL_ADDRE
     return true;
 }
 
-// The room's eye pass for these constants: the one with the v11 controls' code while any
-// of them is on (RoomLookOn), else the plain one - Stage 1's pass exactly, which the
-// controls' code, even when it is not run, would slow. Null if they are not built.
+// The room look pass also draws floating panels. Use the plain pass when
+// neither panels nor room look controls are active.
 static ID3D12PipelineState* RoomEyePso(const App& app, const RoomConstants& rc)
 {
     if (rc.env == kRoomEnvFuture) return app.curveFutureRoomPso.Get();
     if (rc.standsRows > 0) return app.curveRoomStandsPso.Get();
-    return RoomLookOn(rc) ? app.curveRoomLookPso.Get() : app.curveRoomPso.Get();
+    return rc.vrexPanelCount > 0 || RoomLookOn(rc) ? app.curveRoomLookPso.Get() : app.curveRoomPso.Get();
 }
 
 // ------------------------------------------------------------- the stands' raster
@@ -11355,8 +11355,8 @@ static void RunFrameLoop(App& app)
                             helperAnchored,{anchorLocal.x,anchorLocal.y,anchorLocal.z},helperRoam);
                         roomLife.SetVrexAppearance(app.controllerMenu.VrexAvatar(),app.controllerMenu.VrexShellRgb());
                         roomLife.Fill(rc, room, activeLife, (float)dt, reset);
-                        // Future Room draws complete panels in the eye pass even without Vrex.
-                        if (futureProjection || (projectionScreen && activeLife.vrex && (rc.lifeFlags & 190) != 0))
+                        // Keep the panel face and casing in the same projection as the room.
+                        if (projectionScreen)
                             compositedPanels = app.controllerMenu.CopyVrexPanelPlanes(rc, screen.pose);
                         memcpy(app.roomCbMapped + (size_t)ring * sizeof(RoomConstants), &rc, sizeof(rc));
                         roomCb = app.roomCbUp->GetGPUVirtualAddress() + (UINT64)ring * sizeof(RoomConstants);
