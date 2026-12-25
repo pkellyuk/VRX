@@ -364,6 +364,9 @@
   <data name="EnvironmentStarship" xml:space="preserve">
     <value>Cinema de nave estelar</value>
   </data>
+  <data name="EnvironmentFuture" xml:space="preserve">
+    <value>Sala do futuro</value>
+  </data>
   <data name="EnvironmentLuxury" xml:space="preserve">
     <value>Home theater de luxo</value>
   </data>

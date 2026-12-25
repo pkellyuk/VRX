@@ -128,8 +128,8 @@ public sealed class Profile
     // opens in the cinema with seats (Shown); the engine still draws it. Dungeon (5)
     // and Hell (6) share the room's bounds, with their own masonry and emissive detail.
     // Cyberpunk (7) and Starship (8) use the theatre's tiered seating and seat distance.
-    // The luxury theatre (9, XLUXURY.md) has three rows of its own.
-    public const int EnvironmentRoom = 0, EnvironmentCinema = 1, EnvironmentOpenAir = 2, EnvironmentLounge = 3, EnvironmentTheatre = 4, EnvironmentDungeon = 5, EnvironmentHell = 6, EnvironmentCyberpunk = 7, EnvironmentStarship = 8, EnvironmentLuxury = 9, EnvironmentCount = 10;
+    // The luxury theatre (10, XLUXURY.md) has three rows of its own.
+    public const int EnvironmentRoom = 0, EnvironmentCinema = 1, EnvironmentOpenAir = 2, EnvironmentLounge = 3, EnvironmentTheatre = 4, EnvironmentDungeon = 5, EnvironmentHell = 6, EnvironmentCyberpunk = 7, EnvironmentStarship = 8, EnvironmentFuture = 9, EnvironmentLuxury = 10, EnvironmentCount = 11;
     public static bool HasSeats(int environment) => environment is EnvironmentTheatre or EnvironmentCyberpunk or EnvironmentStarship or EnvironmentLuxury;
     public int RoomEnvironment { get; set; }
 

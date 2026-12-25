@@ -364,6 +364,9 @@
   <data name="EnvironmentStarship" xml:space="preserve">
     <value>宇宙船シネマ</value>
   </data>
+  <data name="EnvironmentFuture" xml:space="preserve">
+    <value>未来のラウンジ</value>
+  </data>
   <data name="EnvironmentLuxury" xml:space="preserve">
     <value>高級ホームシアター</value>
   </data>

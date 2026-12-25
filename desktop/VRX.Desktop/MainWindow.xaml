@@ -187,6 +187,7 @@
         <ComboBoxItem Content="{l:Tr EnvironmentHell}"/>
         <ComboBoxItem Content="{l:Tr EnvironmentCyberpunk}"/>
         <ComboBoxItem Content="{l:Tr EnvironmentStarship}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentFuture}"/>
         <ComboBoxItem Content="{l:Tr EnvironmentLuxury}"/>
        </ComboBox>
       </DockPanel>

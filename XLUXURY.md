@@ -8,7 +8,7 @@ lamps on chains, a carved proscenium with swags, three rows of five red leather 
 brown carpet with gold medallions.
 
 In the desktop app: **Room > Environment > Luxury home theatre**. From the command line:
-`--room-env=luxury` (or 9), with `--room` above 0.
+`--room-env=luxury` (or 10), with `--room` above 0.
 
 - **Seat** is the front, middle or back row: 4.6, 6.5 or 8.4 m from the screen.
 - **Room light** is the lamps, the coves and the stars. Picking the theatre turns it up to 60%
