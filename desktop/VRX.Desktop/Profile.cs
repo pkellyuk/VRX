@@ -122,15 +122,16 @@ public sealed class Profile
 
     // The room's environment (v18 snapshot, live; room.h kRoomEnv*, XENV.md): 0 the room (as
     // before, the default, also for profiles saved before it existed), 1 a cinema, 2 the open
-    // air at night, 3 a lounge. Glass and reflections are the room's own; the open air has no
-    // room light. Shown while the Room slider is above 0. The seatless cinema (1) is hidden
+    // air (a barn), 3 a lounge. Glass and reflections are the room's own. Shown while the Room slider is above 0. The seatless cinema (1) is hidden
     // from the list - the cinema with seats (4) replaces it - and a profile saved with it
-    // opens in the cinema with seats (Shown); the engine still draws it. Dungeon (5)
-    // and Hell (6) share the room's bounds, with their own masonry and emissive detail.
+    // opens in the cinema with seats (Shown); the engine still draws it.
     // Cyberpunk (7) and Starship (8) use the theatre's tiered seating and seat distance.
-    // The luxury theatre (10, XLUXURY.md) has three rows of its own.
-    public const int EnvironmentRoom = 0, EnvironmentCinema = 1, EnvironmentOpenAir = 2, EnvironmentLounge = 3, EnvironmentTheatre = 4, EnvironmentDungeon = 5, EnvironmentHell = 6, EnvironmentCyberpunk = 7, EnvironmentStarship = 8, EnvironmentFuture = 9, EnvironmentLuxury = 10, EnvironmentCount = 11;
-    public static bool HasSeats(int environment) => environment is EnvironmentTheatre or EnvironmentCyberpunk or EnvironmentStarship or EnvironmentLuxury;
+    // The halls (IsHall, XLUXURY.md) - the luxury theatre, Hell, the Future Room, Heaven, the
+    // open air's barn, the moonbase and the dungeon - have three rows of their own.
+    public const int EnvironmentRoom = 0, EnvironmentCinema = 1, EnvironmentOpenAir = 2, EnvironmentLounge = 3, EnvironmentTheatre = 4, EnvironmentDungeon = 5, EnvironmentHell = 6, EnvironmentCyberpunk = 7, EnvironmentStarship = 8, EnvironmentFuture = 9, EnvironmentLuxury = 10, EnvironmentHeaven = 11, EnvironmentMoon = 12, EnvironmentCount = 13;
+    public static bool HasSeats(int environment) => environment is EnvironmentTheatre or EnvironmentCyberpunk or EnvironmentStarship || IsHall(environment);
+    // The halls: modelled in full, each with the luxury theatre's three rows (room.h RoomIsHall).
+    public static bool IsHall(int environment) => environment is EnvironmentLuxury or EnvironmentHell or EnvironmentFuture or EnvironmentHeaven or EnvironmentOpenAir or EnvironmentMoon or EnvironmentDungeon;
     public int RoomEnvironment { get; set; }
 
     // The environment the list shows for a saved one: the hidden seatless cinema becomes the
@@ -172,7 +173,7 @@ public sealed class Profile
     // room.h kRoomHallWidth and RoomTheatreSeat: the hall's rows are laid out for a 5.7 m
     // screen (the default width) whatever the screen's own width; a seat's distance, metres.
     public const float HallWidth = 5.7f;
-    public static float SeatDistance(int environment, int seat) => environment == EnvironmentLuxury
+    public static float SeatDistance(int environment, int seat) => IsHall(environment)
         ? LuxuryFront + LuxuryPitch * (seat is < SeatFront or >= SeatCount ? SeatMiddle : seat)
         : TheatreDistance(HallWidth, seat);
 

@@ -335,7 +335,7 @@
     <value>Umgebung</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Wo der Bildschirm steht. Raum (Standard): der schlichte Raum, klar und ruhig, mit Glaswänden, Spiegelungen und einem Licht, das Sie unten wählen. Unter freiem Himmel: ein Bildschirm auf einem Feld unter den Sternen, mit flachen Hügeln am Horizont; der Bildschirm beleuchtet den Boden vor sich. Lounge: ein Heimkino – Eichenboden mit Teppich, getäfelte Wände mit je zwei Lampen pro Seite, Deckenspots (beide vom Raumlicht beleuchtet) und Holzlamellen hinter dem Bildschirm. Kino mit Sitzplätzen: ein Kinosaal mit ansteigenden Sitzreihen um Sie herum – Samtvorhänge, schwarze Maskierung um den Bildschirm, gemusterter Teppich mit Stufenlichtern an den Gängen und Wandleuchten, die vom Raumlicht beleuchtet werden; wählen Sie unten Ihren Sitzplatz, der den Abstand zum Bildschirm bestimmt. Kerker: verwitterter Stein, vergitterte Bögen, Ketten, Bodengitter und Fackelschein. Hölle: dunkler Basalt, glühende Ofenbögen, leuchtende Inschriften und Lavaspalten. Cyberpunk-Neonkino: ansteigende Sitzreihen, Cyan- und Magenta-Licht, Akustikpaneele und Stadt-Displays. Raumschiffkino: ansteigende Sitzreihen zwischen Metallschotten, leuchtende Spanten und Sichtfenster mit Sternen und einem blauen Planeten. Luxus-Heimkino: ein Privatkino in honigfarbenem Nussbaum und rotem Damast, mit geschnitztem Bühnenrahmen, Reihen roter Ledersessel, leuchtenden Kugellampen und Sternenhimmel; das Raumlicht regelt die Lampen, und die Reihen sind 4,6, 6,5 und 8,4 m vom Bildschirm entfernt. Jede Umgebung wird wie der Raum vom Bild beleuchtet, und der Regler „Raum“ bestimmt, wie stark ihre Oberflächen reflektieren. Wenn Sie eine wählen, während der Raum aus ist, wird er eingeschaltet. Nicht mit „Bildschirm folgt meinem Kopf“. Wirkt sofort; pro Spiel gespeichert.</value>
+    <value>Wo der Bildschirm steht. Raum (Standard): der schlichte Raum, klar und ruhig, mit Glaswänden, Spiegelungen und einem Licht, das Sie unten wählen. Scheunenkino: eine offene Holzscheune bei Sonnenuntergang, mit Lichterketten, Laternen, Heuballen und braunen Ledersesseln vor einem goldenen Feld. Lounge: ein Heimkino – Eichenboden mit Teppich, getäfelte Wände mit je zwei Lampen pro Seite, Deckenspots (beide vom Raumlicht beleuchtet) und Holzlamellen hinter dem Bildschirm. Kino mit Sitzplätzen: ein Kinosaal mit ansteigenden Sitzreihen um Sie herum – Samtvorhänge, schwarze Maskierung um den Bildschirm, gemusterter Teppich mit Stufenlichtern an den Gängen und Wandleuchten, die vom Raumlicht beleuchtet werden; wählen Sie unten Ihren Sitzplatz, der den Abstand zum Bildschirm bestimmt. Kerkerkino: eine gewölbte Steinhalle mit Kronleuchtern, Feuern, Bannern, Wasserspeiern und Mondstrahlen durch hohe Fenster. Hölle: ein Höhlenkino aus dunklem Fels mit Feuern und Lavaströmen. Cyberpunk-Neonkino: ansteigende Sitzreihen, Cyan- und Magenta-Licht, Akustikpaneele und Stadt-Displays. Raumschiffkino: ansteigende Sitzreihen zwischen Metallschotten, leuchtende Spanten und Sichtfenster mit Sternen und einem blauen Planeten. Raum der Zukunft: eine Lounge über den Wolken, mit leuchtenden Cyan-Linien und einer schwebenden Stadt davor. Himmel: cremefarbener Marmor und Gold unter einem Himmelsring, mit schwebenden Inseln hinter den Bögen. Mondbasis-Kino: ein Kino in einer Station auf dem Mond, mit Blick auf die Erde, einem Raumanzug und schwarzen Sesseln. Luxus-Heimkino: ein Privatkino in honigfarbenem Nussbaum und rotem Damast, mit geschnitztem Bühnenrahmen, Reihen roter Ledersessel, leuchtenden Kugellampen und Sternenhimmel. In Scheune, Kerker, Hölle, Raum der Zukunft, Himmel, Mondbasis und Luxus-Heimkino regelt das Raumlicht die Lampen, und die Reihen sind 4,6, 6,5 und 8,4 m vom Bildschirm entfernt; das Laden dauert einige Sekunden. Jede Umgebung wird wie der Raum vom Bild beleuchtet, und der Regler „Raum“ bestimmt, wie stark ihre Oberflächen reflektieren. Wenn Sie eine wählen, während der Raum aus ist, wird er eingeschaltet. Nicht mit „Bildschirm folgt meinem Kopf“. Wirkt sofort; pro Spiel gespeichert.</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
     <value>Raum (Standard)</value>
@@ -344,7 +344,7 @@
     <value>Kino</value>
   </data>
   <data name="EnvironmentOpenAir" xml:space="preserve">
-    <value>Nachts unter freiem Himmel</value>
+    <value>Scheunenkino</value>
   </data>
   <data name="EnvironmentLounge" xml:space="preserve">
     <value>Lounge</value>
@@ -353,7 +353,7 @@
     <value>Kino mit Sitzplätzen</value>
   </data>
   <data name="EnvironmentDungeon" xml:space="preserve">
-    <value>Kerker</value>
+    <value>Kerkerkino</value>
   </data>
   <data name="EnvironmentHell" xml:space="preserve">
     <value>Hölle</value>
@@ -369,6 +369,12 @@
   </data>
   <data name="EnvironmentLuxury" xml:space="preserve">
     <value>Luxus-Heimkino</value>
+  </data>
+  <data name="EnvironmentHeaven" xml:space="preserve">
+    <value>Himmel</value>
+  </data>
+  <data name="EnvironmentMoon" xml:space="preserve">
+    <value>Mondbasis-Kino</value>
   </data>
   <data name="Seat" xml:space="preserve">
     <value>Sitzplatz</value>
@@ -396,14 +402,11 @@
   <data name="NeedsRoomEnvironment" xml:space="preserve">
     <value>Nur in der Umgebung „Raum“</value>
   </data>
-  <data name="NotInOpenAir" xml:space="preserve">
-    <value>Nicht im Freien</value>
-  </data>
   <data name="RoomLabel" xml:space="preserve">
     <value>Raum – vom Bildschirm beleuchtete Wände</value>
   </data>
   <data name="RoomTip" xml:space="preserve">
-    <value>Versetzt Sie in einen dunklen Raum, dessen Wände, Boden und Decke vom Bild und vom Ambilight beleuchtet werden – wie ein Fernseher oder eine Kinoleinwand in einem abgedunkelten Raum. 0 ist aus; höhere Werte machen die Wände heller, sodass sie mehr reflektieren; 30–60 % wirkt wie ein Kino. Bei eingeschaltetem Raum wird die Hintergrundfarbe zu seiner Saalbeleuchtung, und der Bildschirm bleibt waagerecht (ein schräger Boden würde sich falsch anfühlen). Nicht mit „Bildschirm folgt meinem Kopf“. Die Umgebung oben gestaltet ihn als Kino, Freiluft oder Lounge. Glas, Spiegelungen und ein Raumlicht finden Sie unten. Wirkt sofort; pro Spiel gespeichert.</value>
+    <value>Versetzt Sie in einen dunklen Raum, dessen Wände, Boden und Decke vom Bild und vom Ambilight beleuchtet werden – wie ein Fernseher oder eine Kinoleinwand in einem abgedunkelten Raum. 0 ist aus; höhere Werte machen die Wände heller, sodass sie mehr reflektieren; 30–60 % wirkt wie ein Kino. Bei eingeschaltetem Raum wird die Hintergrundfarbe zu seiner Saalbeleuchtung, und der Bildschirm bleibt waagerecht (ein schräger Boden würde sich falsch anfühlen). Nicht mit „Bildschirm folgt meinem Kopf“. Die Umgebung oben gestaltet ihn als Kino, Lounge oder anderen Ort. Glas, Spiegelungen und ein Raumlicht finden Sie unten. Wirkt sofort; pro Spiel gespeichert.</value>
   </data>
   <data name="GlassWalls" xml:space="preserve">
     <value>Glaswände</value>
@@ -421,7 +424,7 @@
     <value>Raumlicht</value>
   </data>
   <data name="RoomLightTip" xml:space="preserve">
-    <value>Ein weiches Lichtpaneel in der Decke direkt über und hinter Ihnen, damit der Raum auch bei dunklem Bild sichtbar bleibt. Wie stark die Wände es aufnehmen, hängt davon ab, wie hell sie sind (Regler „Raum“). Im Kino steuert es Wandleuchten und Ganglichter, in der Lounge die Deckenspots und Wandlampen. In den Themenräumen dimmt es außerdem Flammen, Lava, Neon und Displays. Diese Dekorlichter reagieren auch auf den Regler „Raum“. Unter freiem Himmel gibt es kein Raumlicht. 0 ist aus. Wirkt sofort; pro Spiel gespeichert.</value>
+    <value>Ein weiches Lichtpaneel in der Decke direkt über und hinter Ihnen, damit der Raum auch bei dunklem Bild sichtbar bleibt. Wie stark die Wände es aufnehmen, hängt davon ab, wie hell sie sind (Regler „Raum“). Im Kino steuert es Wandleuchten und Ganglichter, in der Lounge die Deckenspots und Wandlampen. In den Themenräumen dimmt es außerdem Flammen, Lava, Neon und Displays. Diese Dekorlichter reagieren auch auf den Regler „Raum“. 0 ist aus. Wirkt sofort; pro Spiel gespeichert.</value>
   </data>
   <data name="LightColour" xml:space="preserve">
     <value>Lichtfarbe</value>

@@ -113,6 +113,7 @@ struct Setup
 {
     float W = 3.6f, H = 2.025f;
     int seat = kRoomSeatMiddle;
+    int env = kRoomEnvLuxury;
     float curve = 0;
     Room room; Cylinder cyl; lux::Hall hall;
     float eye[3] = { 0, 0, 0 };
@@ -120,11 +121,11 @@ struct Setup
 static bool Make(Setup& s)
 {
     RoomTheatre t;
-    if (!RoomTheatreSeat(kRoomEnvLuxury, s.seat, t)) return false;
+    if (!RoomTheatreSeat(s.env, s.seat, t)) return false;
     s.eye[2] = t.distance;
     if (s.curve > 0 && !BuildCylinder(s.W, s.H, t.distance, s.curve, s.cyl)) return false;
     RoomInputs in;
-    in.W = s.W; in.H = s.H; in.env = kRoomEnvLuxury; in.seat = s.seat; in.cyl = s.cyl;
+    in.W = s.W; in.H = s.H; in.env = s.env; in.seat = s.seat; in.cyl = s.cyl;
     for (int k = 0; k < 3; k++) in.eye[k] = s.eye[k];
     return BuildRoom(in, s.room) && lux::MakeHall(s.room, s.W, s.H, s.cyl, s.hall);
 }
@@ -150,10 +151,12 @@ static CurveConstants Camera(const float p[3], float yaw, float pitch, float tan
 
 int main(int argc, char** argv)
 {
-    std::string out = ".", only;
+    std::string out = ".", only, lookName = "luxury";
     int w = 1470, h = 981;
     float roomLevel = 0.6f, light = 0.6f, curve = 0, width = 3.6f;
-    bool quick = false;
+    bool quick = false, hallsOnly = false;
+    int env = kRoomEnvLuxury;
+    float time = 7.3f;
     int rays = 64;
     for (int i = 1; i < argc; i++)
     {
@@ -166,7 +169,15 @@ int main(int argc, char** argv)
         else if (a == "--curve" && i + 1 < argc) curve = (float)atof(argv[++i]) / 100;
         else if (a == "--width" && i + 1 < argc) width = (float)atof(argv[++i]);
         else if (a == "--rays" && i + 1 < argc) rays = atoi(argv[++i]);
-        else if (a == "--quick") quick = true;
+        else if (a == "--quick") quick = true;           // leaves the 81 halls out
+        else if (a == "--halls") hallsOnly = true;       // the 81 halls alone
+        else if (a == "--hell") env = kRoomEnvHell;
+        else if (a == "--future") env = kRoomEnvFuture;
+        else if (a == "--heaven") env = kRoomEnvHeaven;
+        else if (a == "--barn") env = kRoomEnvOpenAir;
+        else if (a == "--moon") env = kRoomEnvMoon;
+        else if (a == "--dungeon") env = kRoomEnvDungeon;
+        else if (a == "--time" && i + 1 < argc) time = (float)atof(argv[++i]);
         else { printf("unknown argument %s\n", a.c_str()); return 2; }
     }
     // The panel that asks to wait, in Latin and in Japanese: words, a bar that grows, clear corners.
@@ -222,16 +233,22 @@ int main(int argc, char** argv)
         {
             const int seat = cases[at].seat;
             const float W = cases[at].W, aspect = cases[at].aspect, cv = cases[at].cv;
-            Setup s; s.seat = seat; s.W = W; s.H = W / aspect; s.curve = cv;
-            char what[160];
+            Setup s; s.env = env; s.seat = seat; s.W = W; s.H = W / aspect; s.curve = cv;
+            char what[320];
             snprintf(what, sizeof(what), "hall seat %d screen %.1f x %.2f curve %.1f", seat, W, W / aspect, cv);
             if (!Make(s)) { say(false, what); return; }
             lux::Mesh m;
             bool ok = lux::BuildMesh(s.hall, m) && !m.v.empty() && m.i.size() % 3 == 0;
             for (uint32_t i : m.i) ok = ok && i < m.v.size();
             for (const lux::Vertex& v : m.v)
-                ok = ok && std::isfinite(v.p.x + v.p.y + v.p.z + v.u + v.v) && std::fabs(lux::Len(v.n) - 1) < 0.01f &&
-                     std::fabs(v.p.x) < s.hall.hw + 1.5f && v.p.y < s.hall.apex + 1.5f && v.p.z < s.hall.zB + 1.5f;
+            {
+                if (lux::Outdoors(v.mat)) continue;
+                const bool finite = std::isfinite(v.p.x + v.p.y + v.p.z + v.u + v.v), unit = std::fabs(lux::Len(v.n) - 1) < 0.01f;
+                const bool within = std::fabs(v.p.x) < s.hall.hw + (s.hall.theme == lux::ThemeBarn ? 8.0f : s.hall.hell ? 2.0f : 1.5f) && v.p.y < s.hall.apex + 2.0f && v.p.z < s.hall.zB + (s.hall.theme == lux::ThemeBarn ? 8.0f : 1.5f);     // (the barn's fence runs on through the meadow)
+                if (finite && unit && within) continue;
+                if (ok) snprintf(what + strlen(what), sizeof(what) - strlen(what), ": material %d at %.2f %.2f %.2f, %s", (int)v.mat, v.p.x, v.p.y, v.p.z, !finite ? "not finite" : !unit ? "its normal is not one long" : "outside the hall");
+                ok = false;
+            }
             say(ok, what);
             if (!ok) return;
             // The viewer sees every corner and edge of the screen past the rows and the lamps.
@@ -251,9 +268,12 @@ int main(int argc, char** argv)
         });
     }
 
+    if (hallsOnly) { printf("%s\n", failures ? "FAIL" : "PASS"); return failures ? 1 : 0; }
+
     Gpu gpu;
     if (!gpu.Init()) { printf("no Direct3D 12 GPU\n"); return 3; }
-    Setup s; s.curve = curve; s.W = width; s.H = width * 9 / 16;
+    lookName = env == kRoomEnvOpenAir ? "barn" : env == kRoomEnvFuture ? "future" : env == kRoomEnvMoon ? "moon" : kRoomEnvNames[env];
+    Setup s; s.env = env; s.curve = curve; s.W = width; s.H = width * 9 / 16;
     if (!Make(s)) { Check(false, "the preview's hall"); return 1; }
     printf("hall: half width %.2f, z %.2f..%.2f, floor %.2f, rail %.2f, cornice %.2f, apex %.2f, %d bays\n", s.hall.hw, s.hall.zF, s.hall.zB, s.hall.floor, s.hall.rail, s.hall.cornice, s.hall.apex, s.hall.bays);
     lux::Mesh mesh; lux::Bvh bvh;
@@ -296,8 +316,9 @@ int main(int argc, char** argv)
 
     const lux::Hall& H = s.hall;
     const float headRear = H.t0 + 2 * H.riser + 1.15f;
+    const View photo = H.theme == lux::ThemeMoon ? View{ "photo", { 1.55f, headRear + 0.50f, H.zB - 0.42f }, 0.46f, -0.05f, 0.90f, false } : H.theme == lux::ThemeDungeon ? View{ "photo", { 1.75f, headRear + 0.42f, H.zB - 0.40f }, 0.38f, 0.00f, 0.86f, false } : H.theme == lux::ThemeHeaven || H.theme == lux::ThemeBarn ? View{ "photo", { 2.0f, headRear + 0.55f, H.zB - 0.62f }, 0.50f, -0.06f, 0.86f, false } : H.next ? View{ "photo", { 1.9f, headRear + 0.62f, H.zB - 0.55f }, 0.62f, -0.075f, 0.86f, false } : H.hell ? View{ "photo", { 2.35f, headRear + 0.70f, H.zB - 0.75f }, 0.44f, -0.10f, 0.80f, false } : View{ "photo", { H.hw - 1.15f, headRear + 0.62f, H.zB - 0.35f }, 0.34f, -0.085f, 0.78f, false };
     const View views[] = {
-        { "photo", { H.hw - 1.15f, headRear + 0.62f, H.zB - 0.35f }, 0.34f, -0.085f, 0.78f, false },
+        photo,
         { "seat", { s.eye[0], s.eye[1], s.eye[2] }, 0, 0.0f, 1.0f, true },
         { "left", { s.eye[0], s.eye[1], s.eye[2] }, 0.95f, 0.05f, 1.0f, true },
         { "up", { s.eye[0], s.eye[1], s.eye[2] }, 0.2f, 0.75f, 1.0f, true },
@@ -317,7 +338,7 @@ int main(int argc, char** argv)
         for (int e = 0; e < 2; e++) { LuxuryProjection(cam, e, f.m[e]); for (int k = 0; k < 3; k++) f.eye[e][k] = cam.eye[e].origin[k]; }
         f.w = w; f.h = h;
         f.lamp[0] = 1.0f; f.lamp[1] = 0.62f; f.lamp[2] = 0.30f;
-        f.level = light * light; f.room = roomLevel;
+        f.time = time; f.level = light * light; f.room = roomLevel;
         f.gridX = layout.gridX; f.gridY = layout.gridY; f.emitters = layout.gridX * layout.gridY;
         f.emitterBuffer = emitBuf.Get();
         D3D12_PLACED_SUBRESOURCE_FOOTPRINT fc{}, fd{};
@@ -361,7 +382,7 @@ int main(int argc, char** argv)
             const float t = RoomHalfToFloat(((const uint16_t*)(pd + (size_t)y * fd.Footprint.RowPitch))[x]);
             lux::Bvh::Hit hit;
             const lux::V3 dir(d[0], d[1], d[2]); const float l = lux::Len(dir);
-            if (!bvh.Trace({ o[0], o[1], o[2] }, dir * (1 / l), 100.0f, hit, false)) { holes++; continue; }
+            if (!bvh.Trace({ o[0], o[1], o[2] }, dir * (1 / l), 1e5f, hit, false)) { holes++; continue; }
             tested++;
             if (std::fabs(hit.t / l - t) > 0.02f * t + 0.01f) off++;
         }
@@ -386,7 +407,7 @@ int main(int argc, char** argv)
             }
         }
         FILE* file = nullptr;
-        const std::string path = out + "/luxury-" + view.name + ".ppm";
+        const std::string path = out + "/" + lookName + "-" + view.name + ".ppm";
         if (fopen_s(&file, path.c_str(), "wb") == 0 && file) { fprintf(file, "P6\n%d %d\n255\n", w, h); fwrite(rgb.data(), 1, rgb.size(), file); fclose(file); }
         else Check(false, path.c_str());
         rc->Unmap(0, nullptr); rd->Unmap(0, nullptr); rt->Unmap(0, nullptr);

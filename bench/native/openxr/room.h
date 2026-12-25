@@ -140,36 +140,47 @@ static const float kRoomReflFootMax = 0.1f;     // the reflected screen's soft e
 // a lounge. An environment colours each face (kRoomEnvTint, relative to the Room slider's
 // plain albedo: the lightmap and its bounce take it per channel) and draws its own details
 // in the eye pass (RoomEnvSurface), all box-filtered over each pixel's footprint like the
-// finish. The room's Glass and Reflections belong to the room alone; the open air has no
-// room light either.
-static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvFuture = 9, kRoomEnvLuxury = 10, kRoomEnvCount = 11;
-static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship", "future-room", "luxury" };
-inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || environment==kRoomEnvCyberpunk || environment==kRoomEnvStarship || environment==kRoomEnvLuxury; }
+// finish. The room's Glass and Reflections belong to the room alone. The modelled halls
+// (RoomIsHall) are meshes with their own light and renderer: see below.
+static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvFuture = 9, kRoomEnvLuxury = 10, kRoomEnvHeaven = 11, kRoomEnvMoon = 12, kRoomEnvCount = 13;
+static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship", "future-room", "luxury", "heaven", "moonbase" };
+// The environments that are modelled halls (room_luxury.h, room_hell.h, room_next.h), with their own rows of recliners.
+inline bool RoomIsHall(int environment) { return environment==kRoomEnvLuxury || environment==kRoomEnvHell || environment==kRoomEnvFuture || environment==kRoomEnvOpenAir || environment==kRoomEnvDungeon || environment==kRoomEnvHeaven || environment==kRoomEnvMoon; }
+inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || environment==kRoomEnvCyberpunk || environment==kRoomEnvStarship || RoomIsHall(environment); }
+// Metres a hall's crown stands over the luxury theatre's: a cavern's stalactites, a dome's ring lamp,
+// a barn's trusses and a vault's chandeliers need the room.
+inline float RoomHallMore(int environment)
+{
+    return environment==kRoomEnvDungeon ? 1.60f : environment==kRoomEnvHell || environment==kRoomEnvHeaven ? 0.75f : environment==kRoomEnvOpenAir ? 0.60f : environment==kRoomEnvFuture ? 0.45f : environment==kRoomEnvMoon ? 0.70f : 0.0f;
+}
 // Each face's colour by environment (front, left, right, floor, ceiling, back), linear.
 static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
     { { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 } },
     // cinema: burgundy velvet round the screen and on the walls, dark carpet, a black ceiling
     { { 0.85f, 0.2f, 0.22f }, { 0.85f, 0.2f, 0.22f }, { 0.85f, 0.2f, 0.22f }, { 0.42f, 0.36f, 0.44f }, { 0.16f, 0.16f, 0.18f }, { 0.85f, 0.2f, 0.22f } },
-    // open air: nothing round you reflects; the ground is a dark field
-    { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0.4f, 0.5f, 0.3f }, { 0, 0, 0 }, { 0, 0, 0 } },
+    // open air: the barn's old timber, only until its hall is built
+    { { .34f,.22f,.13f }, { .36f,.24f,.14f }, { .36f,.24f,.14f }, { .30f,.21f,.13f }, { .26f,.17f,.10f }, { .36f,.24f,.14f } },
     // lounge: a dark media wall behind the screen, warm greige walls, an oak floor, a warm white ceiling
     { { 0.38f, 0.36f, 0.34f }, { 0.95f, 0.86f, 0.72f }, { 0.95f, 0.86f, 0.72f }, { 1.0f, 0.64f, 0.36f }, { 1.0f, 0.97f, 0.92f }, { 0.95f, 0.86f, 0.72f } },
     // theatre: the cinema's velvet, its patterned carpet (the floor's tint is the carpet's mean,
     // RoomCarpet; tested) and black ceiling
     { { 0.85f, 0.2f, 0.22f }, { 0.85f, 0.2f, 0.22f }, { 0.85f, 0.2f, 0.22f }, { 0.437f, 0.201f, 0.203f }, { 0.16f, 0.16f, 0.18f }, { 0.85f, 0.2f, 0.22f } },
-    // dungeon: weathered grey-green masonry, flagstones and a soot-darkened vault
-    { { .54f,.57f,.48f }, { .64f,.67f,.55f }, { .64f,.67f,.55f }, { .54f,.52f,.44f }, { .29f,.30f,.25f }, { .64f,.67f,.55f } },
-    // hell: red-black basalt with intrinsic lava emission in the material program
+    // dungeon: torchlit ashlar, only until its hall is built
+    { { .34f,.27f,.20f }, { .36f,.29f,.22f }, { .36f,.29f,.22f }, { .24f,.19f,.15f }, { .20f,.17f,.14f }, { .36f,.29f,.22f } },
+    // hell: red-black basalt, likewise
     { { .34f,.13f,.11f }, { .40f,.17f,.13f }, { .40f,.17f,.13f }, { .26f,.16f,.14f }, { .21f,.055f,.045f }, { .40f,.17f,.13f } },
     // cyberpunk: midnight acoustic panelling, blue-black seating, cyan and pink light
     { { .16f,.17f,.30f }, { .22f,.25f,.40f }, { .22f,.25f,.40f }, { .16f,.19f,.27f }, { .14f,.17f,.26f }, { .22f,.25f,.40f } },
     // starship: cool brushed alloy bulkheads, dark technical flooring
     { { .35f,.43f,.51f }, { .56f,.65f,.73f }, { .56f,.65f,.73f }, { .20f,.26f,.33f }, { .42f,.49f,.58f }, { .56f,.65f,.73f } },
-    // Future Room: a warm mineral floor beneath a predominantly transmissive dome.
-    { { .10f,.09f,.11f }, { .10f,.10f,.13f }, { .10f,.10f,.13f }, { .78f,.60f,.57f }, { .11f,.12f,.17f }, { .10f,.10f,.13f } },
+    // Future Room: a violet hull, likewise
+    { { .10f,.09f,.11f }, { .10f,.10f,.13f }, { .10f,.10f,.13f }, { .16f,.14f,.18f }, { .11f,.12f,.17f }, { .10f,.10f,.13f } },
     // luxury: walnut and damask under a blue vault. Only what shows until its hall is built
     // (room_luxury.h) and what the lightmap makes of it: the hall carries its own light.
     { { .30f,.12f,.07f }, { .42f,.13f,.08f }, { .42f,.13f,.08f }, { .14f,.09f,.06f }, { .14f,.18f,.32f }, { .42f,.13f,.08f } },
+    // heaven: cream marble. moonbase: gunmetal. (Likewise only until their halls are built.)
+    { { .62f,.56f,.48f }, { .62f,.56f,.48f }, { .62f,.56f,.48f }, { .55f,.49f,.42f }, { .60f,.56f,.52f }, { .62f,.56f,.48f } },
+    { { .11f,.11f,.12f }, { .13f,.13f,.14f }, { .13f,.13f,.14f }, { .09f,.09f,.10f }, { .10f,.10f,.11f }, { .13f,.13f,.14f } },
 };
 // THE THEATRE (xenvironments-cinema, XENV.md "Cinema with seats"): the cinema's walls round
 // tiered rows of seats, and you in one of them. Your seat - front, middle or rear - sets the
@@ -281,7 +292,7 @@ inline bool RoomTheatreSeat(int seat, RoomTheatre& t)
 // The same for an environment: the luxury theatre has its own rows, the others the hall's.
 inline bool RoomTheatreSeat(int env, int seat, RoomTheatre& t)
 {
-    if (env != kRoomEnvLuxury) return RoomTheatreSeat(seat, t);
+    if (!RoomIsHall(env)) return RoomTheatreSeat(seat, t);
     t = RoomTheatre();
     t.rows = kRoomLuxuryRows;
     t.pitch = kRoomLuxuryPitch;
@@ -307,20 +318,6 @@ static const float kRoomStepPool = 0.15f, kRoomStepPoolGain = 0.12f;    // with 
 // x the height from it.
 static const float kRoomHaloW0 = 0.08f, kRoomHaloW1 = 0.4f;
 static const float kRoomSconceOff = 0.6f;       // an unlit body: this much of the wall's light
-// Open air: a night sky (horizon to zenith, linear) with stars and a line of low hills, over
-// a field lit by the screen; the field's house light is the world colour plus kRoomNight.
-static const float kRoomNight[3] = { 0.01f, 0.013f, 0.024f };
-static const float kRoomSkyHorizon[3] = { 0.016f, 0.021f, 0.042f }, kRoomSkyZenith[3] = { 0.0016f, 0.0022f, 0.0065f };
-static const float kRoomHills[3] = { 0.003f, 0.0038f, 0.006f };         // the hills' own colour (half the field's added)
-static const float kRoomHillFog = 80.0f;        // the field fades into the hills' colour over this distance
-static const float kRoomFieldFall = 3.0f;       // past the lightmap's floor, the screen's light on the field falls off over this
-static const float kRoomOpenHalfWidth = 8.0f;   // the open air's "room" (its floor is the lit field): this wide each side, at least,
-static const float kRoomOpenBehind = 6.0f;      // reaching this far behind the viewer,
-static const float kRoomOpenHeight = 8.0f;      // and this high
-static const int kRoomStarGrid = 40;            // stars: at most one per cell of a 40 x 40 grid on each cube face,
-static const float kRoomStarDensity = 0.5f;     // in half the cells,
-static const float kRoomStarCore = 0.0012f;     // radians: a star's size (its light is kept as a pixel grows)
-static const float kRoomStarRise = 0.1f;        // radians: stars fade in over this much above the horizon
 // Lounge: oak boards along the room, a rug in front of the viewer, wainscot panelling with a
 // dado rail and a skirting board, timber slats on the media wall, downlights in the ceiling.
 static const float kRoomBoardW = 0.18f, kRoomBoardL = 1.8f, kRoomSeamW = 0.004f, kRoomSeam = 0.45f;
@@ -340,7 +337,7 @@ struct RoomInputs
     float eye[3] = { 0, 0, 0 };         // the recentred head, screen-local
     float floorY = NAN;                 // the real floor's y, screen-local (NaN: not tracked)
     Cylinder cyl;                       // curved screen, or not (cyl.curved false)
-    int env = kRoomEnvRoom;             // the environment (the open air's room is larger)
+    int env = kRoomEnvRoom;             // the environment (a hall's room is larger)
     int seat = kRoomSeatMiddle;         // the theatre: the viewer's seat (kRoomSeat*)
 };
 
@@ -380,7 +377,7 @@ struct Room
     // each corner), the back wall's (at -X + k pitchBack), and the crossbar's height
     // (-1e9 when the room is too low for it, so that its bar covers nothing).
     float pitchSide = 0, pitchBack = 0, transomY = -1e9f;
-    // The environment it was built for (the open air's is larger: RoomInputs::env), and the
+    // The environment it was built for (a hall's is larger: RoomInputs::env), and the
     // lounge's rug on the floor: x in [rugX0, rugX1], z in [rugZ0, rugZ1] (all zero when the
     // floor has no space for one).
     int env = kRoomEnvRoom;
@@ -480,7 +477,7 @@ inline bool BuildRoom(const RoomInputs& in, Room& out)
         // layout, but the rows follow the head wherever it is); the floor in front of the
         // first row, the ceiling, the back wall and the side walls make room for them.
         if (!RoomTheatreSeat(r.env, in.seat, theatre)) return false;
-        const bool luxury = r.env == kRoomEnvLuxury;
+        const bool luxury = RoomIsHall(r.env);
         r.standsRows = theatre.rows;
         r.viewerRow = theatre.viewerRow;
         r.standsPitch = theatre.pitch;
@@ -510,7 +507,7 @@ inline bool BuildRoom(const RoomInputs& in, Room& out)
             // recliners fill (the room's creatures keep clear of it).
             r.X = std::fmax(std::fmax(0.5f * W + kRoomLuxuryBeside, kRoomLuxuryHalfWidth), std::fabs(ex) + 0.5f * W + 0.8f);
             r.yF = std::fmin(std::fmin(-0.5f * H - 0.36f, r.standsT0 - 0.19f), ey - 0.8f);
-            r.yC = std::fmax(0.5f * H + 2.05f, rearTread + 3.6f);
+            r.yC = std::fmax(0.5f * H + 2.05f, rearTread + 3.6f) + RoomHallMore(r.env);
             r.zB = r.standsZ0 + (float)(theatre.rows - 1) * theatre.pitch + kRoomLuxuryBehind;
             r.seatBlock = kRoomLuxuryBlock;
             r.seatJMin = -(int)std::floor(kRoomLuxuryBlock / kRoomSeatPitch);
@@ -519,15 +516,6 @@ inline bool BuildRoom(const RoomInputs& in, Room& out)
         // The GPU marks a tile's seats in kRoomSeatBits bits: a wider block keeps its middle.
         while (r.seatCols * theatre.rows > kRoomSeatBits && r.seatCols > 1) { r.seatCols -= 2; r.seatJMin += 1; }
     }
-    if (r.env == kRoomEnvOpenAir)
-    {
-        // No walls to see: the room's floor is the field the screen lights (RoomNightSky
-        // carries its edge on beyond it), made larger so that little light is left there.
-        r.X = std::fmax(r.X, kRoomOpenHalfWidth);
-        r.zB = std::fmax(r.zB, ez + kRoomOpenBehind);
-        r.yC = std::fmax(r.yC, r.yF + kRoomOpenHeight);
-    }
-
     r.curved = in.cyl.curved && in.cyl.radius > 0;
     if (r.curved)
     {
@@ -1426,8 +1414,7 @@ inline RoomShading MakeRoomShading(const Room& r, int roomPercent, uint32_t worl
     for (int ch = 0; ch < 3; ch++)
     {
         s.rhoBarRgb[ch] = total > 0 ? weightedRgb[ch] / total : 0;
-        s.bounceRgb[ch] = s.env == kRoomEnvOpenAir || !(s.rhoBarRgb[ch] < 0.999f) ? 0.0f : s.rhoBarRgb[ch] * s.invArea / (1.0f - s.rhoBarRgb[ch]);
-        s.ambient[ch] = s.env == kRoomEnvOpenAir ? kRoomNight[ch] : 0.0f;
+        s.bounceRgb[ch] = !(s.rhoBarRgb[ch] < 0.999f) ? 0.0f : s.rhoBarRgb[ch] * s.invArea / (1.0f - s.rhoBarRgb[ch]);
     }
     s.world[0] = SrgbToLinear((float)((worldRgb >> 16) & 255) / 255.0f);
     s.world[1] = SrgbToLinear((float)((worldRgb >> 8) & 255) / 255.0f);
@@ -1438,7 +1425,7 @@ inline RoomShading MakeRoomShading(const Room& r, int roomPercent, uint32_t worl
     const float c[3] = { SrgbToLinear((float)((look.lightRgb >> 16) & 255) / 255.0f), SrgbToLinear((float)((look.lightRgb >> 8) & 255) / 255.0f),
                          SrgbToLinear((float)(look.lightRgb & 255) / 255.0f) };
     const float peak = std::fmax(std::fmax(c[0], c[1]), c[2]);
-    s.lightOn = r.valid && r.lightValid && strength > 0 && peak > 0 && s.env != kRoomEnvOpenAir;
+    s.lightOn = r.valid && r.lightValid && strength > 0 && peak > 0;
     if (s.lightOn)
         for (int ch = 0; ch < 3; ch++)
         {
@@ -2063,16 +2050,14 @@ struct RoomSurfaceInfo
     float fresnel = 0;                  // the coat's reflectance where a reflection was traced (F, or Ff on the floor), else 0
     float kappaS = 0;                   // how much of that reflection is the screen (its soft edge)
     int envPart = 0;                    // what an environment drew (kRoomPart*), 0 nothing of its own
-    float star = 0;                     // the open air: the stars' light at the sample
 };
 
-// What an environment drew at a sample (RoomSurfaceInfo::envPart): the open air's sky, hills
-// and field beyond the room; the cinema's masking, sconces (lit or not) and step lights; the
-// lounge's rug, downlights and floorboards' seams; and the fan of a lit light on a wall.
-static const int kRoomPartSky = 1, kRoomPartHills = 2, kRoomPartField = 3, kRoomPartMask = 4, kRoomPartSconce = 5,
+// What an environment drew at a sample (RoomSurfaceInfo::envPart): the cinema's masking,
+// sconces (lit or not) and step lights; the lounge's rug, downlights and floorboards' seams;
+// the fan of a lit light on a wall; and the future cinemas' metal, neon, displays and viewports.
+static const int kRoomPartMask = 4, kRoomPartSconce = 5,
                  kRoomPartStep = 6, kRoomPartRug = 7, kRoomPartDownlight = 8, kRoomPartHalo = 9, kRoomPartSeam = 10,
-                 kRoomPartUnderSeat = 11, kRoomPartStone = 12, kRoomPartArch = 13, kRoomPartIron = 14,
-                 kRoomPartTorch = 15, kRoomPartLava = 16, kRoomPartRune = 17, kRoomPartMetal = 18,
+                 kRoomPartUnderSeat = 11, kRoomPartMetal = 18,
                  kRoomPartNeon = 19, kRoomPartDisplay = 20, kRoomPartViewport = 21, kRoomPartCount = 22;
 
 // A face's axis (0 x, 1 y, 2 z) and the sign of its normal into the room along it.
@@ -2359,124 +2344,9 @@ inline float RoomSconce(const RoomConstants& rc, float z, float y, float fz, flo
     return body;
 }
 
-// The stars a unit direction n meets, linear rgb (0 where none), for a pixel `pa` radians
-// across: at most one star in each cell of a kRoomStarGrid x kRoomStarGrid grid on each cube
-// face (in kRoomStarDensity of them), kept 0.35 of a cell inside its cell. A star is a
-// Gaussian kRoomStarCore wide, widened to 0.7 of the pixel (so that it never falls between
-// pixels) but to a tenth of a cell's angle at most (so that it ends inside its cell), its
-// peak lowered as it widens so that its light stays the same. Returns its brightness.
-inline float RoomStars(const float n[3], float pa, float rgb[3])
-{
-    if (!n || !rgb) return 0;
-    rgb[0] = rgb[1] = rgb[2] = 0;
-    const float an[3] = { std::fabs(n[0]), std::fabs(n[1]), std::fabs(n[2]) };
-    const int axis = an[0] >= an[1] && an[0] >= an[2] ? 0 : (an[1] >= an[2] ? 1 : 2);
-    const int a1 = (axis + 1) % 3, a2 = (axis + 2) % 3;
-    if (!(an[axis] > 0)) return 0;
-    const float sa = n[a1] / an[axis], sb = n[a2] / an[axis];
-    const int face = axis * 2 + (n[axis] < 0 ? 1 : 0);
-    const float N = (float)kRoomStarGrid;
-    const int i = std::min(std::max((int)std::floor((sa + 1.0f) * 0.5f * N), 0), kRoomStarGrid - 1);
-    const int j = std::min(std::max((int)std::floor((sb + 1.0f) * 0.5f * N), 0), kRoomStarGrid - 1);
-    const int key = i + 64 * face;
-    const uint32_t h1 = RoomHash(key, j);
-    const float limit = kRoomStarDensity * 65536.0f;
-    if (!((float)h1 < limit)) return 0;
-    const float h2 = (float)RoomHash(key, j + 128) / 65535.0f, h3 = (float)RoomHash(key, j + 256) / 65535.0f;
-    const float h4 = (float)RoomHash(key, j + 384) / 65535.0f;
-    float v[3];
-    v[axis] = n[axis] < 0 ? -1.0f : 1.0f;
-    v[a1] = -1.0f + 2.0f * ((float)i + 0.35f + 0.3f * h2) / N;
-    v[a2] = -1.0f + 2.0f * ((float)j + 0.35f + 0.3f * h3) / N;
-    const float vl = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    v[0] /= vl; v[1] /= vl; v[2] /= vl;
-    const float cx = v[1] * n[2] - v[2] * n[1], cy = v[2] * n[0] - v[0] * n[2], cz = v[0] * n[1] - v[1] * n[0];
-    const float ang2 = cx * cx + cy * cy + cz * cz;
-    const float sigma = std::fmin(std::fmax(0.7f * pa, kRoomStarCore), 0.1f / N);
-    const float m2 = h4 * h4, m6 = m2 * m2 * m2;
-    const float peak = (0.04f + 1.4f * m6) * (kRoomStarCore / sigma) * (kRoomStarCore / sigma);
-    const float I = peak * std::exp(-0.5f * ang2 / (sigma * sigma));
-    const float t = (float)h1 / limit;
-    const float warm[3] = { 1.0f, 0.86f, 0.72f }, cool[3] = { 0.78f, 0.86f, 1.0f };
-    for (int k = 0; k < 3; k++) rgb[k] = I * (warm[k] + (cool[k] - warm[k]) * t);
-    return I;
-}
-
-// The low hills along the open air's horizon: their height in radians above it at azimuth
-// az (0 towards the screen), up to 0.068 (4 degrees); where it dips below 0 the plain
-// reaches the horizon between them.
-inline float RoomHillHeight(float az)
-{
-    return 0.03f + 0.022f * std::sin(3.0f * az + 1.1f) + 0.012f * std::sin(7.0f * az + 0.3f) + 0.004f * std::sin(19.0f * az + 2.0f);
-}
-
-// The open air as a ray (o, d) sees it, whichever face it left the room by: there are no
-// walls. Below the horizon, the field: where the ray meets the floor's plane, the lightmap's
-// floor (clamped to its edge, and past the edge its screen light - what it has above the
-// field's house light G - falling off over kRoomFieldFall), so the field is lit by the screen
-// without a seam wherever the room's faces happen to lie (a curved front's wings cross the
-// field beside the viewer); it fades into the hills' colour with distance. Above it, a night
-// sky (kRoomSkyHorizon to kRoomSkyZenith, with the world colour's sky on top as beyond the
-// room's glass) and its stars, which rise over kRoomStarRise; in front of them the hills,
-// their edge filtered over the pixel's angle. `kind` (may be null): kRoomPartSky,
-// kRoomPartHills or kRoomPartField; `star` (may be null): the stars' light added.
-inline bool RoomNightSky(const RoomConstants& rc, const RoomLightmap& light, const float o[3], const float d[3], const float Dx[3], const float Dy[3],
-                         float out[3], int* kind, float* star)
-{
-    if (!o || !d || !Dx || !Dy || !out) return false;
-    const float len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    if (!(len > 0)) return false;
-    const float n[3] = { d[0] / len, d[1] / len, d[2] / len };
-    float G[3], Hc[3];
-    for (int ch = 0; ch < 3; ch++)
-    {
-        G[ch] = kRoomShadeFloor * rc.tint[kFaceFloor][ch] * (rc.world[ch] + rc.ambient[ch]);
-        Hc[ch] = kRoomHills[ch] + 0.5f * G[ch];
-    }
-    if (star) *star = 0;
-    if (n[1] < -kRoomEnvHorizonDy)
-    {
-        const float tg = (rc.yF - o[1]) / d[1];
-        float q[3], Lf[3];
-        RoomAt(o, d, tg, q);
-        const float u = (q[0] + rc.X) * rc.inv2X, v = (q[2] + rc.g) * rc.invFloorZ;
-        const float uc = std::fmin(std::fmax(u, 0.0f), 1.0f), vc = std::fmin(std::fmax(v, 0.0f), 1.0f);
-        if (!light.Sample(kFaceFloor, uc, vc, Lf)) return false;
-        const float ex = (u - uc) * 2.0f * rc.X, ez = (v - vc) * (rc.zB + rc.g);
-        const float k = 1.0f + std::sqrt(ex * ex + ez * ez) / kRoomFieldFall;
-        const float fall = 1.0f / (k * k);
-        const float fog = 1.0f - std::exp(-tg * len / kRoomHillFog);
-        for (int ch = 0; ch < 3; ch++)
-        {
-            const float field = G[ch] + (Lf[ch] - G[ch]) * fall;
-            out[ch] = field + (Hc[ch] - field) * fog;
-        }
-        if (kind) *kind = kRoomPartField;
-        return true;
-    }
-    const float el = std::asin(std::fmin(n[1], 1.0f)), az = std::atan2(n[0], -n[2]);
-    const float lx = std::sqrt(Dx[0] * Dx[0] + Dx[1] * Dx[1] + Dx[2] * Dx[2]), ly = std::sqrt(Dy[0] * Dy[0] + Dy[1] * Dy[1] + Dy[2] * Dy[2]);
-    const float pa = std::fmax(0.5f * (lx + ly) / len, 1e-6f);
-    const float cover = std::fmin(std::fmax((RoomHillHeight(az) - el) / pa + 0.5f, 0.0f), 1.0f);
-    const float sd = std::sqrt(std::fmax(n[1], 0.0f));
-    const float rise = std::fmin(std::fmax(el / kRoomStarRise, 0.0f), 1.0f);
-    float srgb[3];
-    const float I = RoomStars(n, pa, srgb) * rise;
-    for (int ch = 0; ch < 3; ch++)
-    {
-        const float hw = kRoomEnvHorizon * rc.world[ch];
-        const float sky = kRoomSkyHorizon[ch] + (kRoomSkyZenith[ch] - kRoomSkyHorizon[ch]) * sd + hw + (kRoomEnvZenith * rc.world[ch] - hw) * sd;
-        out[ch] = (1.0f - cover) * (sky + srgb[ch] * rise) + cover * Hc[ch];
-    }
-    if (star) *star = (1.0f - cover) * I;
-    if (kind) *kind = cover > 0.5f ? kRoomPartHills : kRoomPartSky;
-    return true;
-}
-
 // An environment's surface (XENV.md): L comes in as the lightmap's light at the sample (on
 // `face` at chart u, v; ray o, d with differentials Dx, Dy) and goes out as what the eye sees
-// there, before the glow on the front. The room is RoomSurface's. The open air is the field
-// and the night sky whichever face the ray left by (RoomNightSky, which reads `light`). The
+// there, before the glow on the front. The room is RoomSurface's. The
 // cinema and the lounge draw their details, box-filtered over the footprint along the face's
 // two axes; the room light lights the side walls' lights and the lounge's downlights
 // (lightSeen, while flag 64 is on).
@@ -2484,22 +2354,13 @@ inline bool RoomNightSky(const RoomConstants& rc, const RoomLightmap& light, con
 #include "room_future.h"
 
 inline bool RoomEnvSurface(const RoomConstants& rc, int face, float u, float v, const float o[3], const float d[3], const float Dx[3], const float Dy[3],
-                           float L[3], RoomSurfaceInfo* info, const RoomLightmap* light)
+                           float L[3], RoomSurfaceInfo* info)
 {
     if (!o || !d || !Dx || !Dy || !L) return false;
     if (face < 0 || face >= kRoomFaces) return false;
     const int env = (int)rc.env;
-    // (The luxury hall is a mesh, room_luxury.h; until it is built its room is plain.)
-    if (env == kRoomEnvRoom || env == kRoomEnvFuture || env == kRoomEnvLuxury || env >= kRoomEnvCount) return true;
-    if (env == kRoomEnvOpenAir)
-    {
-        if (!light) return false;
-        int kind = 0;
-        float star = 0;
-        if (!RoomNightSky(rc, *light, o, d, Dx, Dy, L, &kind, &star)) return false;
-        if (info) { info->envPart = kind; info->star = star; }
-        return true;
-    }
+    // (The halls are meshes, room_luxury.h; until one is built its room is plain.)
+    if (env == kRoomEnvRoom || RoomIsHall(env) || env >= kRoomEnvCount) return true;
     // The sample's point on its face and its footprint along the face's axes: fa across (s on
     // the front, z on the side walls, x on the back wall, the floor and the ceiling), fb the
     // other way (y on the walls and the front, z on the floor and the ceiling). The front's
@@ -2535,15 +2396,13 @@ inline bool RoomEnvSurface(const RoomConstants& rc, int face, float u, float v, 
     const float decorationGain=RoomDecorationGain(rc);
     float fixtureLight[3]{};
     for(int ch=0;ch<3;ch++) fixtureLight[ch]=rc.lightL[ch]/kRoomLightMax*std::clamp(rc.rhoWall/kRoomMaxAlbedo,0.0f,1.0f);
-    if (env >= kRoomEnvDungeon && env < kRoomEnvCount)
+    if (env == kRoomEnvCyberpunk || env == kRoomEnvStarship)
     {
         const float a = face == kFaceFront ? s : (face == kFaceLeft || face == kFaceRight ? p[2] : p[0]);
         const float b = face == kFaceFloor || face == kFaceCeiling ? p[2] : p[1];
-        const bool future=env==kRoomEnvCyberpunk || env==kRoomEnvStarship;
         const float floorReference=rc.standsRows>0 ? rc.standsT0+float(rc.viewerRow)*rc.standsRiser : rc.yF;
-        const int detail = future ? FutureSurface(env,face,a,b,floorReference,fa,fb,d[0],d[1],d[2],decorationGain,L[0],L[1],L[2])
-            : ThemeSurface(env,face,a,b,rc.yF,fa,fb,decorationGain,L[0],L[1],L[2]);
-        if (info) info->envPart = (future ? kRoomPartMetal : kRoomPartStone) + detail-1;
+        const int detail = FutureSurface(env,face,a,b,floorReference,fa,fb,d[0],d[1],d[2],decorationGain,L[0],L[1],L[2]);
+        if (info) info->envPart = kRoomPartMetal + detail-1;
         return true;
     }
     const float* tint = rc.tint[face];
@@ -3433,7 +3292,7 @@ inline bool RoomSampleColour(const CurveConstants& c, const RoomView& view, cons
     if (!in.light->Sample(kind - 1, u, v, L)) return false;
     // An environment's surface comes before the glow: the glow is light on the wall.
     const bool env = in.rc->env != (uint32_t)kRoomEnvRoom;
-    if (env && (!ray || !RoomEnvSurface(*in.rc, kind - 1, u, v, ray->o, ray->d, ray->Dx, ray->Dy, L, info, in.light))) return false;
+    if (env && (!ray || !RoomEnvSurface(*in.rc, kind - 1, u, v, ray->o, ray->d, ray->Dx, ray->Dy, L, info))) return false;
     if (kind - 1 == kFaceFront && view.glowOn && in.glow && gu >= 0 && gu <= 1 && gv >= 0 && gv <= 1)
     {
         float g[4];
@@ -3600,14 +3459,9 @@ inline std::string RoomHlslDefines()
     };
     defUint("ROOM_ENV_ROOM", (uint32_t)kRoomEnvRoom);
     defUint("ROOM_ENV_CINEMA", (uint32_t)kRoomEnvCinema);
-    defUint("ROOM_ENV_OPEN_AIR", (uint32_t)kRoomEnvOpenAir);
     defUint("ROOM_ENV_LOUNGE", (uint32_t)kRoomEnvLounge);
-    defUint("ROOM_ENV_DUNGEON", (uint32_t)kRoomEnvDungeon);
-    defUint("ROOM_ENV_HELL", (uint32_t)kRoomEnvHell);
     defUint("ROOM_ENV_CYBERPUNK", (uint32_t)kRoomEnvCyberpunk);
     defUint("ROOM_ENV_STARSHIP", (uint32_t)kRoomEnvStarship);
-    defUint("ROOM_ENV_LUXURY", (uint32_t)kRoomEnvLuxury);
-    defUint("ROOM_ENV_COUNT", (uint32_t)kRoomEnvFuture);  // One past the classic environments in EnvSurfaceH.
     def("ROOM_LIGHT_MAX", RoomHlslFloat(kRoomLightMax));
     def("ROOM_MAX_ALBEDO", RoomHlslFloat(kRoomMaxAlbedo));
     def("ROOM_FOLD_PITCH", RoomHlslFloat(kRoomFoldPitch));
@@ -3626,15 +3480,6 @@ inline std::string RoomHlslDefines()
     def("ROOM_HALO_W0", RoomHlslFloat(kRoomHaloW0));
     def("ROOM_HALO_W1", RoomHlslFloat(kRoomHaloW1));
     def("ROOM_SCONCE_OFF", RoomHlslFloat(kRoomSconceOff));
-    def3("ROOM_SKY_HORIZON", kRoomSkyHorizon);
-    def3("ROOM_SKY_ZENITH", kRoomSkyZenith);
-    def3("ROOM_HILLS", kRoomHills);
-    def("ROOM_HILL_FOG", RoomHlslFloat(kRoomHillFog));
-    def("ROOM_FIELD_FALL", RoomHlslFloat(kRoomFieldFall));
-    defInt("ROOM_STAR_GRID", kRoomStarGrid);
-    def("ROOM_STAR_DENSITY", RoomHlslFloat(kRoomStarDensity));
-    def("ROOM_STAR_CORE", RoomHlslFloat(kRoomStarCore));
-    def("ROOM_STAR_RISE", RoomHlslFloat(kRoomStarRise));
     def("ROOM_SHADE_FLOOR", RoomHlslFloat(kRoomShadeFloor));
     def("ROOM_BOARD_W", RoomHlslFloat(kRoomBoardW));
     def("ROOM_BOARD_L", RoomHlslFloat(kRoomBoardL));

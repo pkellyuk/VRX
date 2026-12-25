@@ -157,5 +157,5 @@ int main(int argc,char**)
     companion.SetVrexWork(false,0,false,{});
     palSettings.vrex=0;companion.Fill(palConstants,palRoom,palSettings,.02f,false);
     Check(palConstants.lifeCount==0 && ((int)palConstants.vrexState&16)==0,"Vrex off also disables his interaction menu");
-    puts("PASS: FFT bands, silence, 18 room/curve collision soaks, species selection, toggles and directed relations");
+    puts("PASS: FFT bands, silence, 26 room/curve collision soaks, species selection, toggles and directed relations");
 }

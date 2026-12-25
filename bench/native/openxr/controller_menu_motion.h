@@ -26,7 +26,7 @@ struct PanelBounds
 inline PanelBounds ContainPanel(XrPosef& pose, XrExtent2Df& size, const Room& room, XrPosef roomPose)
 {
     PanelBounds result;
-    if (!room.valid || room.env == kRoomEnvOpenAir) return result;
+    if (!room.valid) return result;
     const auto inverse = Inverse(roomPose.orientation);
     auto p = Rotate(inverse,Sub(pose.position,roomPose.position));
     const auto before = p;
@@ -100,7 +100,7 @@ inline void ArrangePanels(XrPosef eye, XrFovf fov, XrPosef* poses, XrExtent2Df* 
         const float ny = (.5f-(row+.5f)/rows)*2*std::tan(vertical) + (random()-.5f)*std::tan(vertical)*.07f/rows;
         float depth = 1.35f+(random()-.5f)*.1f;
         const auto ray = Normalize(Rotate(eye.orientation,{nx,ny,-1}));
-        if (room.valid && room.env != kRoomEnvOpenAir)
+        if (room.valid)
         {
             const auto inverse = Inverse(roomPose.orientation);
             const auto origin = Rotate(inverse,Sub(eye.position,roomPose.position)), direction = Rotate(inverse,ray);
@@ -138,7 +138,7 @@ struct PanelFlight
     bool ToggleHidesPanel() const { return !stuck; }
     void Dock(XrPosef& pose, XrExtent2Df& size, const Room& room, XrPosef roomPose, int face)
     {
-        if (!room.valid || room.env == kRoomEnvOpenAir || face < 0) return;
+        if (!room.valid || face < 0) return;
         auto p = Rotate(Inverse(roomPose.orientation),Sub(pose.position,roomPose.position));
         XrVector3f normal{};
         switch (face)

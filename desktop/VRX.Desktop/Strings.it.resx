@@ -335,7 +335,7 @@
     <value>Ambiente</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Dove si trova lo schermo. Sala (predefinita): la sala semplice, pulita e tranquilla, con pareti di vetro, riflessi e una luce da scegliere qui sotto. All'aperto: uno schermo in un campo di notte sotto le stelle, con basse colline all'orizzonte; lo schermo illumina il terreno davanti a sé. Salotto: un home theater, con pavimento in rovere e tappeto, pareti rivestite con due lampade per lato, faretti nel soffitto (entrambi accesi dalla luce della sala) e listelli di legno dietro lo schermo. Cinema con poltrone: un cinema con file di poltrone a gradoni intorno a te, tende di velluto, mascheratura nera intorno allo schermo, moquette decorata con luci segnapasso lungo i corridoi e applique alle pareti accese dalla luce della sala; scegli il posto qui sotto, che determina la distanza dello schermo. Dungeon: pietra consumata, archi con sbarre, catene, grate nel pavimento e luce di torce. Inferno: basalto scuro, archi di fornace, iscrizioni luminose e fenditure di lava. Cinema neon cyberpunk: poltrone a gradoni, luci ciano e magenta, pannelli acustici e schermi cittadini. Cinema sull'astronave: poltrone a gradoni tra paratie metalliche, costoloni illuminati e oblò su stelle e un pianeta blu. Home theater di lusso: una sala privata in noce color miele e damasco rosso, con boccascena intagliato, file di poltrone reclinabili in pelle rossa, lampade a globo e soffitto stellato; la luce della sala regola le lampade, e le file sono a 4,6, 6,5 e 8,4 m dallo schermo. Ognuno è illuminato dall'immagine come la sala, e il cursore Sala regola quanto riflettono le sue superfici. Sceglierne uno con la sala spenta accende la sala. Non con "Lo schermo segue la mia testa". Effetto immediato; salvato per ogni gioco.</value>
+    <value>Dove si trova lo schermo. Sala (predefinita): la sala semplice, pulita e tranquilla, con pareti di vetro, riflessi e una luce da scegliere qui sotto. Cinema nel fienile: un fienile di legno aperto al tramonto, con fili di luci, lanterne, balle di fieno e poltrone in pelle marrone davanti a un campo dorato. Salotto: un home theater, con pavimento in rovere e tappeto, pareti rivestite con due lampade per lato, faretti nel soffitto (entrambi accesi dalla luce della sala) e listelli di legno dietro lo schermo. Cinema con poltrone: un cinema con file di poltrone a gradoni intorno a te, tende di velluto, mascheratura nera intorno allo schermo, moquette decorata con luci segnapasso lungo i corridoi e applique alle pareti accese dalla luce della sala; scegli il posto qui sotto, che determina la distanza dello schermo. Cinema nel dungeon: una sala di pietra a volta con lampadari, fuochi, stendardi, gargoyle e raggi di luna da alte finestre. Inferno: un cinema in una caverna di roccia scura con fuochi e fiumi di lava. Cinema neon cyberpunk: poltrone a gradoni, luci ciano e magenta, pannelli acustici e schermi cittadini. Cinema sull'astronave: poltrone a gradoni tra paratie metalliche, costoloni illuminati e oblò su stelle e un pianeta blu. Salotto del futuro: un salotto sopra le nuvole, con linee ciano luminose e una città fluttuante all'esterno. Paradiso: marmo crema e oro sotto un anello di cielo, con isole fluttuanti oltre gli archi. Cinema della base lunare: un cinema in una base sulla Luna, con vista sulla Terra, una tuta spaziale e poltrone nere. Home theater di lusso: una sala privata in noce color miele e damasco rosso, con boccascena intagliato, file di poltrone reclinabili in pelle rossa, lampade a globo e soffitto stellato. Nel fienile, nel dungeon, nell'inferno, nel salotto del futuro, nel paradiso, nella base lunare e nell'home theater di lusso la luce della sala regola le lampade e le file sono a 4,6, 6,5 e 8,4 m dallo schermo; il caricamento richiede qualche secondo. Ognuno è illuminato dall'immagine come la sala, e il cursore Sala regola quanto riflettono le sue superfici. Sceglierne uno con la sala spenta accende la sala. Non con "Lo schermo segue la mia testa". Effetto immediato; salvato per ogni gioco.</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
     <value>Sala (predefinita)</value>
@@ -344,7 +344,7 @@
     <value>Cinema</value>
   </data>
   <data name="EnvironmentOpenAir" xml:space="preserve">
-    <value>All'aperto di notte</value>
+    <value>Cinema nel fienile</value>
   </data>
   <data name="EnvironmentLounge" xml:space="preserve">
     <value>Salotto</value>
@@ -353,7 +353,7 @@
     <value>Cinema con poltrone</value>
   </data>
   <data name="EnvironmentDungeon" xml:space="preserve">
-    <value>Dungeon</value>
+    <value>Cinema nel dungeon</value>
   </data>
   <data name="EnvironmentHell" xml:space="preserve">
     <value>Inferno</value>
@@ -369,6 +369,12 @@
   </data>
   <data name="EnvironmentLuxury" xml:space="preserve">
     <value>Home theater di lusso</value>
+  </data>
+  <data name="EnvironmentHeaven" xml:space="preserve">
+    <value>Paradiso</value>
+  </data>
+  <data name="EnvironmentMoon" xml:space="preserve">
+    <value>Cinema della base lunare</value>
   </data>
   <data name="Seat" xml:space="preserve">
     <value>Posto</value>
@@ -396,14 +402,11 @@
   <data name="NeedsRoomEnvironment" xml:space="preserve">
     <value>Solo ambiente Sala</value>
   </data>
-  <data name="NotInOpenAir" xml:space="preserve">
-    <value>Non all'aperto</value>
-  </data>
   <data name="RoomLabel" xml:space="preserve">
     <value>Sala — pareti illuminate dallo schermo</value>
   </data>
   <data name="RoomTip" xml:space="preserve">
-    <value>Ti mette in una sala buia le cui pareti, pavimento e soffitto sono illuminati dall'immagine e dall'Ambilight, come un televisore o uno schermo cinematografico al buio. 0 è spento; valori più alti rendono le pareti più chiare, quindi riflettono di più; 30-60 % sembra un cinema. Con la sala attiva, il colore del mondo diventa l'illuminazione di sala e lo schermo resta in piano (un pavimento inclinato sembrerebbe sbagliato). Non con "Lo schermo segue la mia testa". L'ambiente qui sopra la trasforma in cinema, spazio all'aperto o salotto. Vetro, riflessi e luce della sala sono qui sotto. Effetto immediato; salvato per ogni gioco.</value>
+    <value>Ti mette in una sala buia le cui pareti, pavimento e soffitto sono illuminati dall'immagine e dall'Ambilight, come un televisore o uno schermo cinematografico al buio. 0 è spento; valori più alti rendono le pareti più chiare, quindi riflettono di più; 30-60 % sembra un cinema. Con la sala attiva, il colore del mondo diventa l'illuminazione di sala e lo schermo resta in piano (un pavimento inclinato sembrerebbe sbagliato). Non con "Lo schermo segue la mia testa". L'ambiente qui sopra la trasforma in cinema, salotto o un altro luogo. Vetro, riflessi e luce della sala sono qui sotto. Effetto immediato; salvato per ogni gioco.</value>
   </data>
   <data name="GlassWalls" xml:space="preserve">
     <value>Pareti di vetro</value>
@@ -421,7 +424,7 @@
     <value>Luce della sala</value>
   </data>
   <data name="RoomLightTip" xml:space="preserve">
-    <value>Un pannello di luce soffusa nel soffitto appena sopra e dietro di te, così la sala resta visibile quando l'immagine è scura. Quanto le pareti la riflettono dipende da quanto sono chiare (il cursore Sala). Nel cinema controlla le applique e le luci dei corridoi; nel salotto, i faretti e le lampade a parete. Negli ambienti a tema attenua anche fiamme, lava, neon e schermi. Queste luci decorative rispondono anche al cursore Sala. All'aperto non c'è luce della sala. 0 è spento. Effetto immediato; salvato per ogni gioco.</value>
+    <value>Un pannello di luce soffusa nel soffitto appena sopra e dietro di te, così la sala resta visibile quando l'immagine è scura. Quanto le pareti la riflettono dipende da quanto sono chiare (il cursore Sala). Nel cinema controlla le applique e le luci dei corridoi; nel salotto, i faretti e le lampade a parete. Negli ambienti a tema attenua anche fiamme, lava, neon e schermi. Queste luci decorative rispondono anche al cursore Sala. 0 è spento. Effetto immediato; salvato per ogni gioco.</value>
   </data>
   <data name="LightColour" xml:space="preserve">
     <value>Colore della luce</value>

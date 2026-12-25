@@ -335,7 +335,7 @@
     <value>Environnement</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Où se trouve l'écran. Salle (par défaut) : la salle simple, nette et calme, avec murs vitrés, reflets et une lumière à choisir plus bas. Plein air : un écran dressé dans un champ, la nuit sous les étoiles, avec de basses collines à l'horizon ; l'écran éclaire le sol devant lui. Salon : un home cinéma - parquet en chêne avec tapis, murs lambrissés avec deux lampes de chaque côté, spots au plafond (tous éclairés par la lumière de la salle) et lattes de bois derrière l'écran. Cinéma avec sièges : une salle de cinéma avec des rangées de sièges en gradins autour de vous - rideaux de velours, cache noir autour de l'écran, moquette à motifs avec éclairage des marches le long des allées, et appliques murales éclairées par la lumière de la salle ; choisissez votre siège plus bas, ce qui fixe la distance de l'écran. Donjon : pierre usée, arches à barreaux, chaînes, grilles au sol et torches. Enfer : basalte sombre, arches de fournaise, inscriptions lumineuses et fissures de lave. Cinéma néon cyberpunk : sièges en gradins, éclairage cyan et magenta, panneaux acoustiques et écrans urbains. Cinéma spatial : sièges en gradins entre des cloisons métalliques, nervures lumineuses et hublots donnant sur les étoiles et une planète bleue. Home cinéma de luxe : une salle privée en noyer miel et damas rouge, avec un cadre de scène sculpté, des rangées de fauteuils inclinables en cuir rouge, des lampes globes et un plafond étoilé ; la lumière de la salle règle les lampes, et les rangs sont à 4,6, 6,5 et 8,4 m de l'écran. Chacun est éclairé par l'image comme la salle, et le curseur « Salle » règle la réflexion de ses surfaces. En choisir un alors que la salle est désactivée active la salle. Incompatible avec « L'écran suit ma tête ». S'applique en direct ; enregistré par jeu.</value>
+    <value>Où se trouve l'écran. Salle (par défaut) : la salle simple, nette et calme, avec murs vitrés, reflets et une lumière à choisir plus bas. Cinéma dans la grange : une grange en bois ouverte au coucher du soleil, avec guirlandes lumineuses, lanternes, bottes de foin et fauteuils en cuir fauve face à un champ doré. Salon : un home cinéma - parquet en chêne avec tapis, murs lambrissés avec deux lampes de chaque côté, spots au plafond (tous éclairés par la lumière de la salle) et lattes de bois derrière l'écran. Cinéma avec sièges : une salle de cinéma avec des rangées de sièges en gradins autour de vous - rideaux de velours, cache noir autour de l'écran, moquette à motifs avec éclairage des marches le long des allées, et appliques murales éclairées par la lumière de la salle ; choisissez votre siège plus bas, ce qui fixe la distance de l'écran. Cinéma du donjon : une salle voûtée en pierre avec lustres, feux, bannières, gargouilles et rayons de lune par de hautes fenêtres. Enfer : un cinéma dans une caverne de roche sombre, avec des feux et des rivières de lave. Cinéma néon cyberpunk : sièges en gradins, éclairage cyan et magenta, panneaux acoustiques et écrans urbains. Cinéma spatial : sièges en gradins entre des cloisons métalliques, nervures lumineuses et hublots donnant sur les étoiles et une planète bleue. Salon du futur : un salon au-dessus des nuages, avec des lignes cyan lumineuses et une ville flottante au-dehors. Paradis : marbre crème et or sous un anneau de ciel, avec des îles flottantes derrière les arches. Cinéma de la base lunaire : un cinéma dans une base sur la Lune, avec vue sur la Terre, une combinaison spatiale et des fauteuils noirs. Home cinéma de luxe : une salle privée en noyer miel et damas rouge, avec un cadre de scène sculpté, des rangées de fauteuils inclinables en cuir rouge, des lampes globes et un plafond étoilé. Dans la grange, le donjon, l'enfer, le salon du futur, le paradis, la base lunaire et le home cinéma de luxe, la lumière de la salle règle les lampes et les rangs sont à 4,6, 6,5 et 8,4 m de l'écran ; leur chargement prend quelques secondes. Chacun est éclairé par l'image comme la salle, et le curseur « Salle » règle la réflexion de ses surfaces. En choisir un alors que la salle est désactivée active la salle. Incompatible avec « L'écran suit ma tête ». S'applique en direct ; enregistré par jeu.</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
     <value>Salle (par défaut)</value>
@@ -344,7 +344,7 @@
     <value>Cinéma</value>
   </data>
   <data name="EnvironmentOpenAir" xml:space="preserve">
-    <value>Plein air de nuit</value>
+    <value>Cinéma dans la grange</value>
   </data>
   <data name="EnvironmentLounge" xml:space="preserve">
     <value>Salon</value>
@@ -353,7 +353,7 @@
     <value>Cinéma avec sièges</value>
   </data>
   <data name="EnvironmentDungeon" xml:space="preserve">
-    <value>Donjon</value>
+    <value>Cinéma du donjon</value>
   </data>
   <data name="EnvironmentHell" xml:space="preserve">
     <value>Enfer</value>
@@ -369,6 +369,12 @@
   </data>
   <data name="EnvironmentLuxury" xml:space="preserve">
     <value>Home cinéma de luxe</value>
+  </data>
+  <data name="EnvironmentHeaven" xml:space="preserve">
+    <value>Paradis</value>
+  </data>
+  <data name="EnvironmentMoon" xml:space="preserve">
+    <value>Cinéma de la base lunaire</value>
   </data>
   <data name="Seat" xml:space="preserve">
     <value>Siège</value>
@@ -396,14 +402,11 @@
   <data name="NeedsRoomEnvironment" xml:space="preserve">
     <value>Environnement Salle uniquement</value>
   </data>
-  <data name="NotInOpenAir" xml:space="preserve">
-    <value>Pas en plein air</value>
-  </data>
   <data name="RoomLabel" xml:space="preserve">
     <value>Salle — murs éclairés par l'écran</value>
   </data>
   <data name="RoomTip" xml:space="preserve">
-    <value>Vous place dans une salle sombre dont les murs, le sol et le plafond sont éclairés par l'image et le halo Ambilight, comme un téléviseur ou un écran de cinéma dans une pièce sombre. 0 désactive ; plus la valeur est élevée, plus les murs sont clairs et réfléchissent la lumière ; 30-60 % donne un rendu de cinéma. Salle activée, la couleur du monde devient l'éclairage de salle et l'écran reste horizontal (un sol incliné semblerait faux). Incompatible avec « L'écran suit ma tête ». L'environnement ci-dessus l'habille en cinéma, en plein air ou en salon. Verre, reflets et lumière de la salle se trouvent plus bas. S'applique en direct ; enregistré par jeu.</value>
+    <value>Vous place dans une salle sombre dont les murs, le sol et le plafond sont éclairés par l'image et le halo Ambilight, comme un téléviseur ou un écran de cinéma dans une pièce sombre. 0 désactive ; plus la valeur est élevée, plus les murs sont clairs et réfléchissent la lumière ; 30-60 % donne un rendu de cinéma. Salle activée, la couleur du monde devient l'éclairage de salle et l'écran reste horizontal (un sol incliné semblerait faux). Incompatible avec « L'écran suit ma tête ». L'environnement ci-dessus l'habille en cinéma, en salon ou en un autre lieu. Verre, reflets et lumière de la salle se trouvent plus bas. S'applique en direct ; enregistré par jeu.</value>
   </data>
   <data name="GlassWalls" xml:space="preserve">
     <value>Murs vitrés</value>
@@ -421,7 +424,7 @@
     <value>Lumière de la salle</value>
   </data>
   <data name="RoomLightTip" xml:space="preserve">
-    <value>Un panneau lumineux doux au plafond, juste au-dessus et derrière vous, pour que la salle reste visible quand l'image est sombre. Les murs la renvoient plus ou moins selon leur clarté (curseur « Salle »). Au cinéma, elle commande les appliques murales et l'éclairage des allées ; dans le salon, les spots et les lampes murales. Dans les salles à thème, elle atténue aussi flammes, lave, néons et écrans. Ces lumières décoratives réagissent aussi au curseur « Salle ». Le plein air n'a pas de lumière de salle. 0 désactive. S'applique en direct ; enregistré par jeu.</value>
+    <value>Un panneau lumineux doux au plafond, juste au-dessus et derrière vous, pour que la salle reste visible quand l'image est sombre. Les murs la renvoient plus ou moins selon leur clarté (curseur « Salle »). Au cinéma, elle commande les appliques murales et l'éclairage des allées ; dans le salon, les spots et les lampes murales. Dans les salles à thème, elle atténue aussi flammes, lave, néons et écrans. Ces lumières décoratives réagissent aussi au curseur « Salle ». 0 désactive. S'applique en direct ; enregistré par jeu.</value>
   </data>
   <data name="LightColour" xml:space="preserve">
     <value>Couleur de la lumière</value>

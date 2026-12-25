@@ -73,8 +73,10 @@
 //                                   (default) .. 100
 //            --room-light-colour=RRGGBB  its colour (default FFB46B, 3000 K)
 //            --room-env=NAME        dress the room as an environment: room (default), cinema,
-//                                   open-air, lounge or theatre (XENV.md); glass and reflections
-//                                   are the room's own, and the open air has no room light
+//                                   lounge, theatre, cyberpunk or starship (XENV.md), or a modelled
+//                                   hall (XLUXURY.md): luxury, heaven, hell, dungeon, open-air (the
+//                                   barn), moonbase or future-room; glass and reflections are the
+//                                   room's own
 //            --room-seat=SEAT       the theatre: front, middle (default) or rear; it sets the
 //                                   screen's distance from its width
 //            --bench-room           with --selftest: time the room's passes offline at the
@@ -169,7 +171,6 @@ using Microsoft::WRL::ComPtr;
 #include "ambilight.h"
 #include "screen_curve.h"
 #include "room.h"
-#include "room_future_loft.h"
 #include "room_life.h"
 #include "room_luxury_gpu.h"
 #include "loading_panel.h"
@@ -628,7 +629,6 @@ struct App
     ComPtr<ID3D12RootSignature> roomRootSig, curveRoomRootSig;
     ComPtr<ID3D12PipelineState> roomEmitPso, roomLightPso, curveRoomPso;
     ComPtr<ID3D12PipelineState> curveRoomLookPso;        // the room's eye pass with the v11 controls' code (RoomEyePso)
-    ComPtr<ID3D12PipelineState> curveFutureRoomPso;      // Future Room's dome, furnishings and exterior
     ComPtr<ID3D12PipelineState> curveRoomStandsPso;      // ... and the theatre's stands (ROOM_STANDS; RoomEyePso)
     ComPtr<ID3D12RootSignature> standsRootSig;           // the stands' raster (InitStandsRaster)
     ComPtr<ID3D12PipelineState> standsPso;
@@ -1047,8 +1047,11 @@ static bool ParseArgs(int argc, char** argv, Options* opt)
             for (int k = 0; k < kRoomEnvCount; k++)
                 if (!_stricmp(name, kRoomEnvNames[k])) env = k;
             if (!_stricmp(name, "openair") || !_stricmp(name, "open-air")) env = kRoomEnvOpenAir;
-            if (env < 0 && name[0] >= '0' && name[0] <= '9' && name[1] == 0) env = name[0] - '0';
-            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk, starship, future-room or luxury (or 0-10): %s", a); return false; }
+            if (!_stricmp(name, "barn")) env = kRoomEnvOpenAir;
+            if (!_stricmp(name, "future")) env = kRoomEnvFuture;
+            if (!_stricmp(name, "moon")) env = kRoomEnvMoon;
+            if (env < 0 && name[0] >= '0' && name[0] <= '9' && (name[1] == 0 || (name[1] >= '0' && name[1] <= '9' && name[2] == 0))) env = atoi(name);
+            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk, starship, future-room, luxury, heaven or moonbase (or 0-12): %s", a); return false; }
             opt->roomEnv = env;
             continue;
         }
@@ -4079,86 +4082,6 @@ float SconceH(float z, float y, float fz, float fy, out float halo)
     return body;
 }
 
-// room.h RoomStars: the star in unit direction n's cell of its cube face, for a pixel pa radians across.
-float StarsH(float3 n, float pa, out float3 rgb)
-{
-    rgb = float3(0, 0, 0);
-    float3 an = abs(n);
-    int axis = an.x >= an.y && an.x >= an.z ? 0 : (an.y >= an.z ? 1 : 2);
-    float m = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
-    float c1 = axis == 0 ? n.y : (axis == 1 ? n.z : n.x), c2 = axis == 0 ? n.z : (axis == 1 ? n.x : n.y);
-    float am = abs(m);
-    if (!(am > 0.0)) return 0.0;
-    float sa = c1 / am, sb = c2 / am;
-    int face = axis * 2 + (m < 0.0 ? 1 : 0);
-    float N = (float)ROOM_STAR_GRID;
-    int i = clamp((int)floor((sa + 1.0) * 0.5 * N), 0, ROOM_STAR_GRID - 1);
-    int j = clamp((int)floor((sb + 1.0) * 0.5 * N), 0, ROOM_STAR_GRID - 1);
-    int key = i + 64 * face;
-    uint h1 = HashH(key, j);
-    float limit = ROOM_STAR_DENSITY * 65536.0;
-    if (!((float)h1 < limit)) return 0.0;
-    float h2 = (float)HashH(key, j + 128) / 65535.0, h3 = (float)HashH(key, j + 256) / 65535.0;
-    float h4 = (float)HashH(key, j + 384) / 65535.0;
-    float sg = m < 0.0 ? -1.0 : 1.0;
-    float va = -1.0 + 2.0 * ((float)i + 0.35 + 0.3 * h2) / N, vb = -1.0 + 2.0 * ((float)j + 0.35 + 0.3 * h3) / N;
-    float3 v = axis == 0 ? float3(sg, va, vb) : (axis == 1 ? float3(vb, sg, va) : float3(va, vb, sg));
-    float vl = sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-    v = v / vl;
-    float cx = v.y * n.z - v.z * n.y, cy = v.z * n.x - v.x * n.z, cz = v.x * n.y - v.y * n.x;
-    float ang2 = cx * cx + cy * cy + cz * cz;
-    float sigma = min(max(0.7 * pa, ROOM_STAR_CORE), 0.1 / N);
-    float m2 = h4 * h4, m6 = m2 * m2 * m2;
-    float peak = (0.04 + 1.4 * m6) * (ROOM_STAR_CORE / sigma) * (ROOM_STAR_CORE / sigma);
-    float I = peak * exp(-0.5 * ang2 / (sigma * sigma));
-    float t = (float)h1 / limit;
-    float3 warm = float3(1.0, 0.86, 0.72), cool = float3(0.78, 0.86, 1.0);
-    rgb = I * (warm + (cool - warm) * t);
-    return I;
-}
-
-// room.h RoomHillHeight: the hills' height above the horizon at azimuth az, radians.
-float HillH(float az)
-{
-    return 0.03 + 0.022 * sin(3.0 * az + 1.1) + 0.012 * sin(7.0 * az + 0.3) + 0.004 * sin(19.0 * az + 2.0);
-}
-
-// room.h RoomNightSky: the open air - the field (the lightmap's floor, its screen light
-// falling off past its edge) into the hills' colour, or the night sky with its stars behind
-// the hills' filtered edge.
-float3 NightSkyH(float3 o, float3 d, float3 Dx, float3 Dy)
-{
-    float len = sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-    float3 n = float3(d.x / len, d.y / len, d.z / len);
-    float3 G = ROOM_SHADE_FLOOR * roomTint[ROOM_FACE_FLOOR].rgb * (roomWorld.rgb + envAmbient.rgb);
-    float3 Hc = ROOM_HILLS + 0.5 * G;
-    if (n.y < -ROOM_ENV_HORIZON_DY)
-    {
-        float tg = (yF - o.y) / d.y;
-        float3 q = RoomAt(o, d, tg);
-        float u = (q.x + X) * inv2X, v = (q.z + gap) * invFloorZ;
-        float uc = min(max(u, 0.0), 1.0), vc = min(max(v, 0.0), 1.0);
-        float3 Lf = lightmap.SampleLevel(samp, float3(uc, vc, (float)ROOM_FACE_FLOOR), 0).rgb;
-        float ex = (u - uc) * 2.0 * X, ez = (v - vc) * (zB + gap);
-        float k = 1.0 + sqrt(ex * ex + ez * ez) / ROOM_FIELD_FALL;
-        float fall = 1.0 / (k * k);
-        float fog = 1.0 - exp(-tg * len / ROOM_HILL_FOG);
-        float3 field = G + (Lf - G) * fall;
-        return field + (Hc - field) * fog;
-    }
-    float el = asin(min(n.y, 1.0)), az = atan2(n.x, -n.z);
-    float lx = sqrt(Dx.x * Dx.x + Dx.y * Dx.y + Dx.z * Dx.z), ly = sqrt(Dy.x * Dy.x + Dy.y * Dy.y + Dy.z * Dy.z);
-    float pa = max(0.5 * (lx + ly) / len, 1e-6);
-    float cover = min(max((HillH(az) - el) / pa + 0.5, 0.0), 1.0);
-    float sd = sqrt(max(n.y, 0.0));
-    float rise = min(max(el / ROOM_STAR_RISE, 0.0), 1.0);
-    float3 srgb;
-    StarsH(n, pa, srgb);
-    float3 hw = ROOM_ENV_HORIZON * roomWorld.rgb;
-    float3 sky = ROOM_SKY_HORIZON + (ROOM_SKY_ZENITH - ROOM_SKY_HORIZON) * sd + hw + (ROOM_ENV_ZENITH * roomWorld.rgb - hw) * sd;
-    return (1.0 - cover) * (sky + srgb * rise) + cover * Hc;
-}
-
 // room.h RoomEnvSurface: an environment's surface - the lightmap's light L at a sample on
 // `face` (chart uv, ray o, d) as the eye sees it, before the glow on the front.
 /*VRX_THEME_SURFACE*/
@@ -4169,12 +4092,11 @@ float DecorationGainH()
 float3 EnvSurfaceH(int face, float3 L, float2 uv, float3 o, float3 d, float3 Dx, float3 Dy)
 {
 #if ROOM_STANDS
-    // The stands' variant serves the theatre alone: the cinema's walls, no other environment.
+    // The stands' variant serves the theatres alone: the cinema's walls, no other environment.
     if (roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_CYBERPUNK && roomEnv != ROOM_ENV_STARSHIP) return L;
-#else
-    if (roomEnv == ROOM_ENV_OPEN_AIR) return NightSkyH(o, d, Dx, Dy);
 #endif
-    if (roomEnv != ROOM_ENV_CINEMA && roomEnv != ROOM_ENV_LOUNGE && roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_DUNGEON && roomEnv != ROOM_ENV_HELL && roomEnv != ROOM_ENV_CYBERPUNK && roomEnv != ROOM_ENV_STARSHIP) return L;
+    // (The halls are meshes: until one is built its room is plain.)
+    if (roomEnv != ROOM_ENV_CINEMA && roomEnv != ROOM_ENV_LOUNGE && roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_CYBERPUNK && roomEnv != ROOM_ENV_STARSHIP) return L;
     float3 p, n = float3(0, 0, 0), Px, Py;
     float fa, fb, s = 0.0;
     if (face == ROOM_FACE_FRONT)
@@ -4208,14 +4130,12 @@ float3 EnvSurfaceH(int face, float3 L, float2 uv, float3 o, float3 d, float3 Dx,
     bool lightOn = (flags & ROOM_FLAG_LIGHT) != 0;
     float decorationGain=DecorationGainH();
     float3 fixtureLight=lightL.rgb/ROOM_LIGHT_MAX*saturate(rhoWall/ROOM_MAX_ALBEDO);
-    if (roomEnv >= ROOM_ENV_DUNGEON && roomEnv < ROOM_ENV_COUNT)
+    if (roomEnv == ROOM_ENV_CYBERPUNK || roomEnv == ROOM_ENV_STARSHIP)
     {
         float a = face == ROOM_FACE_FRONT ? s : (face == ROOM_FACE_LEFT || face == ROOM_FACE_RIGHT ? p.z : p.x);
         float b = face == ROOM_FACE_FLOOR || face == ROOM_FACE_CEILING ? p.z : p.y;
         float r=L.r, g=L.g, blue=L.b;
-        if(roomEnv == ROOM_ENV_CYBERPUNK || roomEnv == ROOM_ENV_STARSHIP)
-            FutureSurface((int)roomEnv,face,a,b,standsRows>0 ? standsT0+float(viewerRow)*standsRiser : yF,fa,fb,d.x,d.y,d.z,decorationGain,r,g,blue);
-        else ThemeSurface((int)roomEnv,face,a,b,yF,fa,fb,decorationGain,r,g,blue);
+        FutureSurface((int)roomEnv,face,a,b,standsRows>0 ? standsT0+float(viewerRow)*standsRiser : yF,fa,fb,d.x,d.y,d.z,decorationGain,r,g,blue);
         return float3(r,g,blue);
     }
     float3 tint = roomTint[face].rgb;
@@ -4735,7 +4655,6 @@ struct UnpackConstants                  // must match cbuffer C in kUnpackHlsl
 
 static constexpr UINT kShaderFlags = D3DCOMPILE_OPTIMIZATION_LEVEL3;
 // The loft's procedural scene and optional room overlays compile more quickly at level 1.
-static constexpr UINT kFutureRoomShaderFlags = D3DCOMPILE_OPTIMIZATION_LEVEL1;
 static bool CompileCs(const char* name, const char* src, ComPtr<ID3DBlob>& out, const char* target = nullptr, UINT shaderFlags = kShaderFlags);
 static bool InitStandsRaster(App& app);
 
@@ -5380,7 +5299,7 @@ static std::string AmbiRingShaderText()
 // the shader-cache pre-warm, so that both compile exactly the same text.
 struct RoomShaderTexts
 {
-    std::string eye, eyeLook, eyeStands, eyeLuxury, futureLoft, light, emit, mirror;
+    std::string eye, eyeLook, eyeStands, eyeLuxury, light, emit, mirror;
     size_t defineCount = 0, defineBytes = 0;
 };
 
@@ -5412,22 +5331,6 @@ static bool BuildRoomShaderTexts(RoomShaderTexts& out)
     out.eyeLook = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeStands = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 1\n") + eyeHead + eyeBody;
     out.eyeLuxury = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n#define ROOM_LUXURY 1\n") + eyeHead + eyeBody;
-    // The loft always projects the game screen together with its floating
-    // panels and surroundings, including at zero curvature.
-    const std::string flatScreenGuard = "if ((lifeFlags & 140) == 0 || d.z == 0) return false;";
-    const size_t flatScreenAt = eyeBody.find(flatScreenGuard);
-    if (flatScreenAt == std::string::npos) return false;
-    eyeBody.replace(flatScreenAt, flatScreenGuard.size(), "if (d.z == 0) return false;");
-    const size_t loftAt = eyeBody.find("// room.h RoomSampleColour with the v11 controls");
-    const size_t composeEnd = eyeBody.rfind("#if ROOM_LOOK\n    if ((lifeFlags & 190) != 0 || vrexPanelCount > 0)");
-    const size_t composeAt = eyeBody.rfind("    if (agree)\n", composeEnd);
-    const size_t overlaysEnd = eyeBody.find("    outEye[", composeEnd);
-    if (loftAt == std::string::npos || composeAt == std::string::npos || composeEnd == std::string::npos ||
-        overlaysEnd == std::string::npos || loftAt >= composeAt || composeAt >= composeEnd) return false;
-    eyeBody.replace(composeEnd, overlaysEnd - composeEnd, kFutureLoftOverlaysHlsl);
-    eyeBody.replace(composeAt, composeEnd - composeAt, kFutureLoftComposeHlsl);
-    eyeBody.insert(loftAt, kFutureLoftHlsl);
-    out.futureLoft = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.light = std::string("#define ROOM_REGISTER b0\n") + roomDefines + kRoomCbufferHlsl + kRoomGeomHlsl + kRoomHlsl;
     out.emit = std::string("#define ROOM_EMIT 1\n") + out.light;
     out.mirror = std::string("#define ROOM_MIRROR 1\n") + out.light;
@@ -5462,7 +5365,6 @@ static bool EngineShaderJobs(std::vector<ShaderJob>& out)
     out.push_back({ "curve-room.hlsl", room.eye });
     out.push_back({ "curve-room-look.hlsl", room.eyeLook });
     out.push_back({ "curve-room-stands.hlsl", room.eyeStands });
-    out.push_back({ "curve-future-room.hlsl", room.futureLoft, kFutureRoomShaderFlags });
     out.push_back({ "curve-room-luxury.hlsl", room.eyeLuxury });
     for (const LuxuryShader& s : LuxuryShaders()) out.push_back({ s.name, s.text, kShaderFlags, s.target });
     out.push_back({ "room-light.hlsl", room.light });
@@ -5605,22 +5507,20 @@ static bool InitShaders(App& app)
     const std::string& roomLightText = room.light;
     const std::string& roomEmitText = room.emit;
     const std::string& roomMirrorText = room.mirror;
-    ComPtr<ID3DBlob> roomEyeCs, roomEyeLookCs, roomEyeStandsCs, futureLoftCs, roomLightCs, roomEmitCs, roomMirrorCs;
+    ComPtr<ID3DBlob> roomEyeCs, roomEyeLookCs, roomEyeStandsCs, roomLightCs, roomEmitCs, roomMirrorCs;
     // The eye passes with the v11 controls and with the theatre's stands compile on their own
     // threads (D3DCompile is re-entrant), so that they do not add their seconds to every start.
-    bool lookCompiled = false, standsCompiled = false, futureCompiled = false;
+    bool lookCompiled = false, standsCompiled = false;
     std::thread lookCompile([&]() { lookCompiled = CompileCs("curve-room-look.hlsl", roomEyeLookText.c_str(), roomEyeLookCs); });
     std::thread standsCompile([&]() { standsCompiled = CompileCs("curve-room-stands.hlsl", roomEyeStandsText.c_str(), roomEyeStandsCs); });
-    std::thread futureCompile([&]() { futureCompiled = CompileCs("curve-future-room.hlsl", room.futureLoft.c_str(), futureLoftCs, nullptr, kFutureRoomShaderFlags); });
     const bool roomCompiled = CompileCs("curve-room.hlsl", roomEyeText.c_str(), roomEyeCs) &&
                               CompileCs("room-light.hlsl", roomLightText.c_str(), roomLightCs) &&
                               CompileCs("room-emit.hlsl", roomEmitText.c_str(), roomEmitCs) &&
                               CompileCs("room-mirror.hlsl", roomMirrorText.c_str(), roomMirrorCs);
     lookCompile.join();
     standsCompile.join();
-    futureCompile.join();
-    if (!roomCompiled || !lookCompiled || !standsCompiled || !futureCompiled)
-    { Log("InitShaders: FAIL room shaders (look %s, stands %s, future room %s)", lookCompiled ? "ok" : "failed", standsCompiled ? "ok" : "failed", futureCompiled ? "ok" : "failed"); return false; }
+    if (!roomCompiled || !lookCompiled || !standsCompiled)
+    { Log("InitShaders: FAIL room shaders (look %s, stands %s)", lookCompiled ? "ok" : "failed", standsCompiled ? "ok" : "failed"); return false; }
     if (!MakeCurveRootSig(app, app.curveRoomRootSig, true)) return false;
     if (!MakeRoomRootSig(app, app.roomRootSig)) return false;
     pd.pRootSignature = app.curveRoomRootSig.Get();
@@ -5628,8 +5528,6 @@ static bool InitShaders(App& app)
     if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&app.curveRoomPso)))) { Log("InitShaders: FAIL room eye PSO"); return false; }
     pd.CS = { roomEyeLookCs->GetBufferPointer(), roomEyeLookCs->GetBufferSize() };
     if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&app.curveRoomLookPso)))) { Log("InitShaders: FAIL room look eye PSO"); return false; }
-    pd.CS = { futureLoftCs->GetBufferPointer(), futureLoftCs->GetBufferSize() };
-    if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&app.curveFutureRoomPso)))) { Log("InitShaders: FAIL future room eye PSO"); return false; }
     pd.CS = { roomEyeStandsCs->GetBufferPointer(), roomEyeStandsCs->GetBufferSize() };
     if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&app.curveRoomStandsPso)))) { Log("InitShaders: FAIL room stands eye PSO"); return false; }
     if (!InitStandsRaster(app)) return false;
@@ -6147,10 +6045,9 @@ static bool RecordRoomLight(App& app, UINT srcDescIndex, D3D12_GPU_VIRTUAL_ADDRE
 // neither panels nor room look controls are active.
 static ID3D12PipelineState* RoomEyePso(const App& app, const RoomConstants& rc)
 {
-    if (rc.env == kRoomEnvFuture) return app.curveFutureRoomPso.Get();
-    // (The luxury theatre's hall is a mesh, not stands: this is its room until the hall is
+    // (The halls - RoomIsHall - are meshes, not stands: this is its room until the hall is
     // built, UpdateLuxury.)
-    if (rc.standsRows > 0 && rc.env != (uint32_t)kRoomEnvLuxury) return app.curveRoomStandsPso.Get();
+    if (rc.standsRows > 0 && !RoomIsHall((int)rc.env)) return app.curveRoomStandsPso.Get();
     return rc.vrexPanelCount > 0 || RoomLookOn(rc) ? app.curveRoomLookPso.Get() : app.curveRoomPso.Get();
 }
 
@@ -9100,23 +8997,24 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
     // Cases {flat, curved} x {plain, light, look}: plain has the v11 controls at 0; light the
     // room light alone; look Glass 60, Reflections 40 and the room light (the finish: frames,
     // tiles, glass, the reflections and the mirror picture). Then {flat, curved} x {cinema,
-    // open air, lounge} (XENV.md), each with the room light at 50% (which the open air has
-    // not), in two dispatches that between them see each environment's details.
-    // (The luxury theatre is a mesh: SelfTestLuxury.)
-    for (int ci = 0; ci < 24; ci++)
+    // lounge, theatre, cyberpunk, starship} (XENV.md), each with the room light at 50%, in two
+    // dispatches that between them see each environment's details.
+    // (The halls are meshes: SelfTestLuxury.)
+    static const int kEnvCases[] = { kRoomEnvCinema, kRoomEnvLounge, kRoomEnvTheatre, kRoomEnvCyberpunk, kRoomEnvStarship };
+    for (int ci = 0; ci < 6 + 2 * (int)std::size(kEnvCases); ci++)
     {
-        const int envIdx = ci >= 18 ? kRoomEnvCyberpunk+(ci-18)/2 : (ci >= 14 ? (ci < 16 ? kRoomEnvDungeon : kRoomEnvHell) : (ci >= 12 ? kRoomEnvTheatre : (ci >= 6 ? (ci - 6) % 3 + 1 : kRoomEnvRoom)));
-        const bool envCase = envIdx != kRoomEnvRoom, theatreCase = RoomHasSeats(envIdx), futureCase = envIdx == kRoomEnvFuture;
-        const bool curvedCase = ci >= 14 ? (ci%2 == 1) : (theatreCase ? ci == 13 : (envCase ? ci >= 9 : ci >= 3)), lightCase = !envCase && ci % 3 == 1, lookCase = !envCase && ci % 3 == 2;
-        const bool envLight = envCase && envIdx != kRoomEnvOpenAir;
+        const int envIdx = ci < 6 ? kRoomEnvRoom : kEnvCases[(ci - 6) / 2];
+        const bool envCase = envIdx != kRoomEnvRoom, theatreCase = RoomHasSeats(envIdx);
+        const bool curvedCase = envCase ? ci % 2 == 1 : ci >= 3, lightCase = !envCase && ci % 3 == 1, lookCase = !envCase && ci % 3 == 2;
+        const bool envLight = envCase;
         char name[32];
-        if (envCase) snprintf(name, sizeof(name), "%s-%s", curvedCase ? "curved" : "flat", envIdx == kRoomEnvOpenAir ? "openair" : kRoomEnvNames[envIdx]);
+        if (envCase) snprintf(name, sizeof(name), "%s-%s", curvedCase ? "curved" : "flat", kRoomEnvNames[envIdx]);
         else snprintf(name, sizeof(name), "%s%s", curvedCase ? "curved" : "flat", lightCase ? "-light" : (lookCase ? "-look" : ""));
         // The theatre's viewer sits in the middle seat, at its distance from the screen.
         RoomTheatre seatLayout;
-        const float caseDistance = theatreCase && RoomTheatreSeat(envIdx, kRoomSeatMiddle, seatLayout) ? seatLayout.distance : ScreenAnchor::distance;
+        const float caseDistance = RoomHasSeats(envIdx) && RoomTheatreSeat(envIdx, kRoomSeatMiddle, seatLayout) ? seatLayout.distance : ScreenAnchor::distance;
         Cylinder cyl;
-        if ((curvedCase || futureCase) &&
+        if (curvedCase &&
             (!BuildCylinder(width, height, caseDistance, curvedCase ? 1.0f : 0.0f, cyl) || cyl.curved != curvedCase))
         { Log("SelfTestRoom[%s]: FAIL screen geometry", name); return false; }
         RoomInputs in;
@@ -9139,7 +9037,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
             { Log("SelfTestRoom[%s]: FAIL the stands' mesh or id buffer", name); return false; }
         }
         RoomView view;
-        view.flatLayer = !curvedCase && !futureCase; view.W = width; view.H = height; view.glowOn = true;
+        view.flatLayer = !curvedCase; view.W = width; view.H = height; view.glowOn = true;
         view.glowHalfW = 0.5f * width + margin; view.glowHalfH = 0.5f * height + margin; view.dither = true; view.cyl = cyl;
         RoomLook look;
         if (lightCase || lookCase || envCase) { look.light = lightPercent; look.lightRgb = kRoomLightDefault; }
@@ -9149,7 +9047,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         RoomConstants rc = MakeRoomConstants(room, shading, layout, view, W, H, 1.0f);
         if (rc.env != (uint32_t)envIdx || RoomLookOn(rc) != (lightCase || lookCase || envCase))
         { Log("SelfTestRoom[%s]: FAIL the environment is %u (look %s)", name, rc.env, RoomLookOn(rc) ? "on" : "off"); return false; }
-        if ((lightCase || lookCase || envLight) != ((rc.flags & kRoomFlagLight) != 0) || (!room.lightValid && envIdx != kRoomEnvOpenAir))
+        if ((lightCase || lookCase || envLight) != ((rc.flags & kRoomFlagLight) != 0) || !room.lightValid)
         { Log("SelfTestRoom[%s]: FAIL the room light is %s (panel %s)", name, (rc.flags & kRoomFlagLight) ? "on" : "off", room.lightValid ? "fits" : "missing"); return false; }
         if (lookCase != ((rc.flags & kRoomFlagFinish) != 0))
         { Log("SelfTestRoom[%s]: FAIL the finish is %s", name, (rc.flags & kRoomFlagFinish) ? "on" : "off"); return false; }
@@ -9245,12 +9143,10 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                     }
                 }
         // The front wall of a flat room only gets the bounce (the screen faces away and
-        // the glow lies in its own plane); every other face is lit by the screen - in the
-        // open air only the field (nothing else reflects).
+        // the glow lies in its own plane); every other face is lit by the screen.
         int lit = 0;
         for (int f = 1; f < kRoomFaces; f++) lit += facesLit[f];
-        const int litWanted = envIdx == kRoomEnvOpenAir ? 1 : kRoomFaces - 1;
-        if (envIdx == kRoomEnvOpenAir && !facesLit[kFaceFloor]) lit = 0;
+        const int litWanted = kRoomFaces - 1;
 
         // The mirror picture (look): the GPU's first mirrorH rows against RoomMirrorPicture,
         // within half-float precision; the eye pass's reference then reads the GPU's own.
@@ -9313,10 +9209,6 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         // curtains), eye 1 turns 75 degrees right and looks 10 degrees down (the right wall's
         // folds, sconces and their light); B - eye 0 turns 60 degrees left and looks 40 degrees
         // down (the left aisle's step lights), eye 1 turns round (the back wall).
-        // open air: A - eye 0 looks up 8 degrees (the screen, the sky and the hills), eye 1
-        // turns 110 degrees right and looks 12 degrees down (the field and the ground beyond);
-        // B - eye 0 turns round and looks up 45 degrees (the stars), eye 1 turns 90 degrees
-        // left and looks up 2 degrees (the hills against the sky).
         // lounge: A - eye 0 looks down 35 degrees (the boards, the rug and the slats), eye 1
         // turns 75 degrees left (the left wall's panelling and lamps); B - eye 0 turns round
         // and looks up 60 degrees (the downlights), eye 1 turns 90 degrees right and looks 25
@@ -9332,7 +9224,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         CurveConstants cc;
         std::vector<std::vector<unsigned char>> got;
         size_t bad = 0, kinds[kRoomKinds] = {}, eyeKinds[VIEWS][kRoomKinds] = {}, panelPx = 0, leftWingPx = 0, reflPx[VIEWS] = {};
-        size_t parts[kRoomPartCount] = {}, starPx = 0;      // environment detail coverage and pixels with a star above 0.02
+        size_t parts[kRoomPartCount] = {};      // environment detail coverage
         int worst = 0;
         bool lookCovered = true;
         RgbaImage glowImg{ glowPx[0].data(), app.ambiW, app.ambiH, app.ambiW * 4 };
@@ -9361,31 +9253,22 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                 // {eye 0 yaw, pitch, eye 1 yaw, pitch} for dispatches A and B (see above).
                 static const float kEnvViews[][2][4] = {
                     { { 0, 0, 75, -10 }, { -60, -40, 180, 0 } },
-                    { { 0, 8, 110, -12 }, { 180, 45, -90, 2 } },
                     { { 0, -35, -75, 0 }, { 180, 60, 90, -25 } },
                     { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
-                    { { 0, -15, 85, -10 }, { 180, 45, -85, -40 } },
-                    { { 0, -15, 85, -10 }, { 180, 45, -85, -40 } },
                     { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
-                    { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
-                    { { 0, 0, 69, -10 }, { 180, -23, -58, 18 } } };
-                static_assert(std::size(kEnvViews)==kRoomEnvCount-2 && kRoomEnvLuxury==kRoomEnvCount-1,"Every environment but the luxury theatre needs explicit render-test viewpoints");
-                const float* v = kEnvViews[envIdx - 1][di];
+                    { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } } };
+                static_assert(std::size(kEnvViews) == std::size(kEnvCases), "Every environment tested here needs its viewpoints");
+                const float* v = kEnvViews[(ci - 6) / 2][di];
                 eyes[0] = XrPosef{ YawPitch(v[0], v[1]), { 0, 1.55f, 0 } };
                 eyes[1] = XrPosef{ YawPitch(v[2], v[3]), { 0.064f, 1.55f, 0 } };
             }
             cc = MakeCurveConstants(cyl, screenPose, eyes, fov, TEST_EYE_W, TEST_EYE_H, false, 2.0f * view.glowHalfW, 2.0f * view.glowHalfH, world, true);
             WaitFence(app, app.fenceVal);
-            if (futureCase)
-            {
-                rc.lifeTime = di == 0 ? 15.0f : 24.0f;
-                memcpy(app.roomCbMapped + (size_t)RING * sizeof(RoomConstants), &rc, sizeof(rc));
-            }
             app.cmdAlloc[0]->Reset();
             app.cmdList->Reset(app.cmdAlloc[0].Get(), nullptr);
             Transition(app.cmdList.Get(), t.colorOut.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
             ID3D12PipelineState* eyePso = RoomEyePso(app, rc);
-            if (!eyePso || eyePso != (futureCase ? app.curveFutureRoomPso.Get() : theatreCase ? app.curveRoomStandsPso.Get() :
+            if (!eyePso || eyePso != (theatreCase ? app.curveRoomStandsPso.Get() :
                 (lightCase || lookCase || envCase ? app.curveRoomLookPso.Get() : app.curveRoomPso.Get())))
             { Log("SelfTestRoom[%s]: FAIL the wrong eye pass for its constants", name); return false; }
             if (theatreCase && !RecordStandsRaster(app, app.standsTest, app.standsMeshUp[1].Get(), standsVerts, cc))
@@ -9398,39 +9281,6 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
             if (!ReadbackRgba(app, app.testEyeOut.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, got) || got.size() != VIEWS)
             { Log("SelfTestRoom[%s]: FAIL eye readback", name); return false; }
             if (app.opt.doDump && !DumpRoomEyes(name, lookCase || envCase ? di : -1, got)) return false;
-            if (futureCase)
-            {
-                // Check both images for scene coverage and verify that zero curvature
-                // still draws the game picture with all room-life effects disabled.
-                bool rendered = true;
-                for (const auto& eye : got)
-                {
-                    size_t midtones = 0;
-                    for (size_t p = 0; p < eye.size(); p += 4)
-                        if (eye[p] > 48 && eye[p] < 249 && eye[p + 1] > 40 && eye[p + 2] > 40) ++midtones;
-                    rendered = rendered && midtones > 20 * oneEyePercent;
-                }
-                if (!curvedCase && di == 0)
-                {
-                    const int x = TEST_EYE_W / 2, y = TEST_EYE_H / 2;
-                    const size_t center = ((size_t)y * TEST_EYE_W + x) * 4;
-                    float o[3], d[3], expected[4];
-                    CurveRay(cc, 0, x + 0.5f, y + 0.5f, o, d);
-                    const float t = -o[2] / d[2];
-                    const RgbaImage pic{ pictures[0].data(), W, H, W * 4 };
-                    bool screenMatch = SampleRgba(pic, (o[0] + t * d[0]) / width + 0.5f,
-                                                  0.5f - (o[1] + t * d[1]) / height, expected);
-                    if (screenMatch)
-                        for (int ch = 0; ch < 3; ch++)
-                            screenMatch = screenMatch && std::abs(got[0][center + ch] - expected[ch] * 255.0f) <= 2.0f;
-                    Log("SelfTestRoom[%s]: projected game picture with room life off %s", name, screenMatch ? "PASS" : "FAIL");
-                    rendered = rendered && screenMatch;
-                }
-                Log("SelfTestRoom[%s]: loft views %c %s", name, 'A' + di, rendered ? "PASS" : "FAIL");
-                if (!rendered) return false;
-                continue;
-            }
-
             // What the finish drew, from the CPU reference: frames (phi > 0.5), tiled floor,
             // the panel (kappa > 0.5), the ground and the sky beyond the glass.
             size_t framePx = 0, tilePx = 0, lookPanelPx = 0, groundPx = 0, skyPx = 0, horizonPx = 0;
@@ -9487,7 +9337,6 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                         horizonPx += info.env == 2;
                         if (di == 0) reflPx[e] += info.kappaS > 0 && info.fresnel > 0;
                         if (info.envPart > 0 && info.envPart < kRoomPartCount) parts[info.envPart]++;
-                        starPx += info.star > 0.02f;
                         const int kind = s.kind;
                         kinds[kind]++;
                         eyeKinds[e][kind]++;
@@ -9515,15 +9364,6 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                     "ground %zu, sky %zu, horizon %zu (needed above %zu each: %s)%s", name, 'A' + di, covered ? "covered" : "FAIL not covered", framePx, frameMin,
                     tilePx, lookPanelPx, groundPx, skyPx, horizonPx, onePercent, di == 0 ? "tiles" : "panel, ground and sky", reflText);
             }
-        }
-        if (futureCase)
-        {
-            // Both GPU views passed above. The classic environments' CPU material
-            // coverage counters do not describe the loft's analytic surfaces.
-            const bool lightOk = badEm == 0 && lampExact && badTexel == 0 && lit == litWanted && glowLit > 0 && floorLit;
-            Log("SelfTestRoom[%s]: loft lightmap %s - %zu emitter and %zu texel differences", name, lightOk ? "PASS" : "FAIL", badEm, badTexel);
-            ok = lightOk && ok;
-            continue;
         }
         bool framed = false;
         if (envCase)
@@ -9553,24 +9393,15 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
             }
             else if (envIdx == kRoomEnvCinema)
                 framed = parts[kRoomPartMask] > onePercent && parts[kRoomPartSconce] > 0 && parts[kRoomPartHalo] > few && parts[kRoomPartStep] > 0;
-            else if (envIdx == kRoomEnvOpenAir)
-                framed = parts[kRoomPartSky] > onePercent && parts[kRoomPartHills] > few && parts[kRoomPartField] > onePercent && starPx > 0;
-            else if (envIdx == kRoomEnvDungeon || envIdx == kRoomEnvHell)
-            {
-                framed = parts[kRoomPartStone] > few && parts[kRoomPartArch] > few &&
-                    (envIdx == kRoomEnvDungeon ? parts[kRoomPartTorch] > 0 && parts[kRoomPartIron] > 0 : parts[kRoomPartLava] > few && parts[kRoomPartRune] > 0);
-                Log("SelfTestRoom[%s]: theme details %s - stone %zu, arches %zu, iron %zu, torches %zu, lava %zu, runes %zu", name,framed ? "covered":"FAIL",
-                    parts[kRoomPartStone],parts[kRoomPartArch],parts[kRoomPartIron],parts[kRoomPartTorch],parts[kRoomPartLava],parts[kRoomPartRune]);
-            }
             else
                 framed = parts[kRoomPartRug] > onePercent && parts[kRoomPartSeam] > few && parts[kRoomPartDownlight] > 0 && parts[kRoomPartSconce] > 0 &&
                          parts[kRoomPartHalo] > few;
-            Log("SelfTestRoom[%s]: %s %s - sky %zu px, hills %zu, the field beyond %zu, stars %zu; masking %zu, sconces %zu, their light %zu, step lights %zu; "
+            Log("SelfTestRoom[%s]: %s %s - masking %zu px, sconces %zu, their light %zu, step lights %zu; "
                 "rug %zu, seams %zu, downlights %zu (needed: %s, above %zu or %zu px)", name, kRoomEnvNames[envIdx], framed ? "covered" : "FAIL not covered",
-                parts[kRoomPartSky], parts[kRoomPartHills], parts[kRoomPartField], starPx, parts[kRoomPartMask], parts[kRoomPartSconce], parts[kRoomPartHalo],
+                parts[kRoomPartMask], parts[kRoomPartSconce], parts[kRoomPartHalo],
                 parts[kRoomPartStep], parts[kRoomPartRug], parts[kRoomPartSeam], parts[kRoomPartDownlight],
                 envIdx == kRoomEnvCinema ? "masking, sconces, their light and step lights" :
-                (envIdx == kRoomEnvOpenAir ? "sky, hills, field and stars" : "rug, seams, downlights, lamps and their light"), onePercent, few);
+                "rug, seams, downlights, lamps and their light", onePercent, few);
         }
         else if (lookCase) framed = lookCovered;
         else if (!lightCase)
@@ -9669,14 +9500,18 @@ static bool SelfTestLuxury(App& app)
     MakeLuxurySrvs(app, test, DESC_LUXURY_TEST);
     std::shared_ptr<LuxuryScene> scene, shared;
     bool ok = true;
-    for (int curved = 0; curved < 2; curved++)
+    // Every hall, each flat and curved.
+    static const int kHalls[] = { kRoomEnvLuxury, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon };
+    for (int which = 0; which < 2 * (int)std::size(kHalls); which++)
     {
-        const char* name = curved ? "curved" : "flat";
+        const int curved = which & 1, env = kHalls[which / 2];
+        char name[32];
+        snprintf(name, sizeof(name), "%s-%s", curved ? "curved" : "flat", env == kRoomEnvOpenAir ? "barn" : kRoomEnvNames[env]);
         const float width = 3.8f, height = width * (float)H / (float)W;
         RoomTheatre seat;
-        RoomTheatreSeat(kRoomEnvLuxury, kRoomSeatMiddle, seat);
+        RoomTheatreSeat(env, kRoomSeatMiddle, seat);
         RoomInputs in;
-        in.W = width; in.H = height; in.eye[2] = seat.distance; in.env = kRoomEnvLuxury;
+        in.W = width; in.H = height; in.eye[2] = seat.distance; in.env = env;
         if (curved && !BuildCylinder(width, height, seat.distance, 1.0f, in.cyl)) { Log("SelfTestLuxury[%s]: FAIL cylinder", name); return false; }
         Room room;
         lux::Hall hall;
@@ -9696,7 +9531,7 @@ static bool SelfTestLuxury(App& app)
         view.W = width; view.H = height; view.glowOn = true; view.dither = true; view.cyl = in.cyl;
         view.glowHalfW = 0.5f * width + margin; view.glowHalfH = 0.5f * height + margin;
         RoomLook look;
-        look.env = kRoomEnvLuxury; look.light = 60; look.lightRgb = kRoomLightDefault;
+        look.env = env; look.light = 60; look.lightRgb = kRoomLightDefault;
         const RoomShading shading = MakeRoomShading(room, 60, 0, width * height, look);
         RoomConstants rc = MakeRoomConstants(room, shading, layout, view, W, H, 1.0f);
         rc.rpad6 = rc.rpad7 = 1.0f;
@@ -9715,6 +9550,7 @@ static bool SelfTestLuxury(App& app)
         LuxuryFrame f;
         for (int e = 0; e < VIEWS; e++) { LuxuryProjection(shown, e, f.m[e]); for (int k = 0; k < 3; k++) f.eye[e][k] = shown.eye[e].origin[k]; }
         f.w = TEST_EYE_W; f.h = TEST_EYE_H;
+        f.time = 5.0f;
         LuxuryLight(f, 60, 60, kRoomLightDefault, shading.world);
         f.glow = true; f.glowHalfW = view.glowHalfW; f.glowHalfH = view.glowHalfH; f.glowTexture = app.ambiTex.Get();
         f.gridX = (UINT)layout.gridX; f.gridY = (UINT)layout.gridY; f.emitters = (UINT)layout.lampIndex(); f.emitterBuffer = app.roomEmitters.Get();
@@ -9747,7 +9583,7 @@ static bool SelfTestLuxury(App& app)
                 CurveRay(shown, e, x + 0.5f + kCurveSubsamples[s][0], y + 0.5f + kCurveSubsamples[s][1], o, d);
                 const lux::V3 dir(d[0], d[1], d[2]);
                 lux::Bvh::Hit hit;
-                if (!bvh.Trace({ o[0], o[1], o[2] }, lux::Norm(dir), 100.0f, hit, false) || mesh.v[mesh.i[3 * hit.tri]].mat != lux::Screen) continue;
+                if (!bvh.Trace({ o[0], o[1], o[2] }, lux::Norm(dir), 1e5f, hit, false) || mesh.v[mesh.i[3 * hit.tri]].mat != lux::Screen) continue;
                 const uint32_t* t = &mesh.i[3 * hit.tri];
                 const float w = 1.0f - hit.u - hit.v;
                 u += w * mesh.v[t[0]].u + hit.u * mesh.v[t[1]].u + hit.v * mesh.v[t[2]].u;
@@ -11436,7 +11272,7 @@ static void RunFrameLoop(App& app)
                             roomRejected = false;
                             roomFailedLogged = false;
                             roomGeometryDirty = true;
-                            standsVerts = RoomHasSeats(room.env) && room.env != kRoomEnvLuxury ? UploadStandsMesh(app, room, 0) : 0;
+                            standsVerts = RoomHasSeats(room.env) && !RoomIsHall(room.env) ? UploadStandsMesh(app, room, 0) : 0;
                             // Say which floor won: SteamVR's (or the seated guess), or the screen's
                             // bottom edge when the screen reaches below it.
                             char floorWhy[128];
@@ -11476,11 +11312,10 @@ static void RunFrameLoop(App& app)
             RoomLifeSettings activeLife = app.opt.life;
             if (!app.controllerMenu.VrexEnabled()) activeLife.vrex = 0;
             const bool lifeProjection = roomOn && ((activeLife.flags & 12) != 0 || activeLife.vrex != 0);
-            // The luxury theatre draws the picture in its proscenium, at the eyes' full size.
-            const bool luxuryRoom = roomOn && room.env == kRoomEnvLuxury;
+            // A hall (RoomIsHall) draws the picture in its proscenium, at the eyes' full size.
+            const bool luxuryRoom = roomOn && RoomIsHall(room.env);
             UpdateLuxury(app, luxuryRoom, room, screen.size.width, screen.size.height, cylinder, NowSeconds());
-            const bool futureProjection = roomOn && room.env == kRoomEnvFuture;
-            const bool projectionScreen = curvedScreen || lifeProjection || futureProjection || luxuryRoom;
+            const bool projectionScreen = curvedScreen || lifeProjection || luxuryRoom;
             const bool roomFlat = roomOn && !projectionScreen;
             roomLife.EnableAudio(roomOn && (app.opt.life.flags & 1) != 0);
             if (app.opt.headLocked && (app.opt.curve > 0 || app.opt.ambilight || app.opt.worldColor != 0) && !headLockedNoticeLogged)
@@ -11764,6 +11599,7 @@ static void RunFrameLoop(App& app)
                                 LuxuryFrame& f = luxuryFrame;
                                 app.luxury.DrawSize(app.eyeW, app.eyeH, f.w, f.h);
                                 rc.rpad6 = (float)f.w / (float)app.eyeW; rc.rpad7 = (float)f.h / (float)app.eyeH;
+                                f.time = (float)std::fmod(NowSeconds(), 7200.0);
                                 LuxuryLight(f, app.opt.room, app.opt.roomLight, app.opt.roomLightColor, shading.world);
                                 const float up = (float)std::min(std::max((tn - app.luxurySince) / 1.2, 0.0), 1.0);
                                 f.fade = up * up * (3.0f - 2.0f * up);

@@ -499,7 +499,7 @@ public:
     void SetScene(const Room& room, XrPosef screen, XrExtent2Df extent, const Cylinder& cylinder, RECT target, HWND window, XrFovf fov = {-.7f,.7f,.65f,-.65f})
     {
         for (auto& surface : surfaces)
-            if (surface.flight.stuck && (!room.valid || room.env == kRoomEnvOpenAir)) surface.flight.Reset();
+            if (surface.flight.stuck && !room.valid) surface.flight.Reset();
         sceneRoom = room; screenPose = screen; screenSize = extent; screenCylinder = cylinder; mouseRect = target; mouseWindow = window;
         viewFov = fov;
         for (auto& surface : surfaces) if (surface.visible)

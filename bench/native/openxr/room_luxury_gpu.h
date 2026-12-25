@@ -12,6 +12,13 @@
 // finished scene; until then the engine shows its plain room, and the lights then come up.
 
 #include "room_luxury.h"
+#include "room_hell_shader.h"
+#include "room_sky_shader.h"
+#include "room_next_shader.h"
+#include "room_heaven_shader.h"
+#include "room_barn_shader.h"
+#include "room_moon_shader.h"
+#include "room_dungeon_shader.h"
 #include <d3d12.h>
 #include <condition_variable>
 #include <memory>
@@ -67,7 +74,10 @@ cbuffer V : register(b0)
     float4 glowRect;        // half width, half height, on, the proscenium's z
     float4 house;           // the house light, linear; w: the room's level (the Room slider), 0..1
     float4 hall;            // half width, lamps, the vault's foot, its crown
-    float4 lamps[16];
+    float4 lamps[16];       // w: the light's power
+    float4 misc;            // the time; Hell: the flames, the embers, the floor
+    float4 head;            // the middle of both eyes
+    float4 extra[4];        // the Future Room: its ring lamp; the frame's cyan ring; its sill; its ribs (NextConstants)
 };
 Texture2DArray<float4> colourMap : register(t0);
 Texture2DArray<float4> normalMap : register(t1);
@@ -95,8 +105,10 @@ VOut main(VIn i)
 {
     VOut o;
     float4 p = float4(i.p, 1);
+    // The Future Room's ships drift where they hang.
+    if (i.mat.x == 47 && i.mat.y > 0) { float2 aside = normalize(float2(p.z, -p.x)); p.xz += aside * 34 * sin(misc.x * 0.045 + i.mat.y); p.y += 2.5 * sin(misc.x * 0.21 + i.mat.y * 1.7); }
     o.pos = float4(dot(m0, p), dot(m1, p), dot(m2, p), dot(m3, p));
-    o.p = i.p; o.n = i.n.xyz; o.uv = i.uv; o.mat = i.mat.xy;
+    o.p = p.xyz; o.n = i.n.xyz; o.uv = i.uv; o.mat = i.mat.xy;
     float3 left = patches.Load(int3(0, 4, 0)).rgb, right = patches.Load(int3(1, 4, 0)).rgb;
     o.lamp = float4(i.lamp.rgb * lampColour.rgb, i.n.w);
     o.pic = i.lamp.w * left + i.bounce.w * right + i.bounce.rgb * 0.5 * (left + right);
@@ -118,14 +130,30 @@ float3 Bump(float3 n, float3 p, float2 uv, float2 slope)
     return normalize(n + (t * slope.x + s * slope.y) * k);
 }
 
+#ifdef SKYLIT
+float3 ThemeMirror(float3 p, float3 r, float rough);
+#endif
+#ifdef HELL
+#define GLINT_OF(c) ((c) * GLINT)
+#else
+#define GLINT_OF(c) (c)
+#endif
 // What a smooth surface mirrors along r: the picture where the ray meets it (softened by the
 // roughness), else the hall itself, roughly: a dark floor, walnut, the lit vault.
 float3 Mirrored(float3 p, float3 r, float rough, float3 lampHere, out float3 hallway)
 {
     float up = r.y;
     float3 walls = float3(0.050, 0.021, 0.010), vault = float3(0.040, 0.058, 0.110), ground = float3(0.012, 0.007, 0.005);
+#ifdef HELL
+    walls = float3(0.052, 0.0125, 0.0050); vault = float3(0.034, 0.0070, 0.0030); ground = float3(0.020, 0.0050, 0.0022);
+    // The streams burn low on both sides.
+    walls += float3(0.16, 0.034, 0.005) * smoothstep(0.75, 0.98, abs(r.x)) * smoothstep(0.35, -0.1, abs(r.y + 0.12));
+#endif
     float3 mean = lampColour.rgb * 0.055 + house.rgb;
     hallway = (up > 0 ? lerp(walls, vault, smoothstep(0.15, 0.75, up)) : lerp(walls, ground, smoothstep(0.0, 0.6, -up))) * mean;
+#ifdef SKYLIT
+    hallway = ThemeMirror(p, r, rough);
+#endif
     if (r.z > -0.02) return hallway;
     float t = -p.z / r.z;
     if (t <= 0) return hallway;
@@ -159,7 +187,9 @@ float3 Stars(float2 q)
     }
     return sum;
 }
-)HLSL" R"HLSL(
+)HLSL";
+
+static const char* kLuxuryMainHlsl = R"HLSL(
 float4 main(VOut i, float4 at : SV_Position) : SV_Target
 {
     uint mat = i.mat.x;
@@ -176,6 +206,7 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
     float2 slope = 0;
     float3 metal = 0;
 
+//MATERIALS
     if (mat == 0 || mat == 1)
     {
         float2 q = tuv / 1.25;
@@ -246,6 +277,7 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
     else if (mat == 14) { emission = float3(1.0, 0.50, 0.14) * level * room * 0.55; albedo = 0.1; }
     else if (mat == 15) { albedo = 0.02; metal = float3(0.62, 0.62, 0.64); gloss = 0.85; }
 
+//MATERIALS END
     float3 bn = bump > 0 ? Bump(n, i.p, i.uv, slope * bump) : n;
     if (dot(n, v) < 0) { n = -n; bn = -bn; }
     // Gloss that the bumps under one pixel have spread is roughness (Toksvig, by the maps' mips).
@@ -256,7 +288,12 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
 
     // The globes, one by one: how the fine normals turn their light, and their highlights.
     float3 r = reflect(-v, bn);
-    float flat0 = 1e-5, turned = 1e-5, spec = 0, clear = 1e-5;
+    float flat0 = 1e-5, turned = 1e-5, clear = 1e-5;
+#ifdef SKYLIT
+    float3 spec = 0;
+#else
+    float spec = 0;
+#endif
     float nv = max(dot(bn, v), 0.02);
     // (The sky, the carpet and the black have no polish and hardly any relief: a quarter to a half of a view.)
     uint count = coat > 0 ? (uint)hall.y : 0;
@@ -264,7 +301,7 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
     {
         float3 to = lamps[l].xyz - i.p;
         float d2 = dot(to, to), d = sqrt(d2);
-        float w = LAMP_AREA / max(d2, LAMP_R * LAMP_R);
+        float w = abs(lamps[l].w) * LAMP_AREA / max(d2, LAMP_R * LAMP_R);
         float3 L = to / d;
         float a = saturate(dot(n, L)), b = saturate(dot(bn, L));
         flat0 += w * a; turned += w * b; clear += w * a;
@@ -277,10 +314,18 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
         float q = nh * nh * (a2 - 1) + 1;
         float D = a2 / (PI * q * q) * (a2 / max(wide * wide, 1e-6)) ;
         float k = alpha * 0.5, G = 1.0 / ((nl * (1 - k) + k) * (nv * (1 - k) + k) * 4.0);
+#ifdef SKYLIT
+        spec += D * G * nl * w * saturate(a * 8.0) * LAMP_HUE(l);
+#else
         spec += D * G * nl * w * saturate(a * 8.0);
+#endif
     }
     // The bake knows what hides the globes from here.
-    float lampLum = Lum(i.lamp.rgb), full = clear / PI * max(Lum(lampColour.rgb), 1e-6);
+    float3 lampTint = lampColour.rgb;
+#ifdef HELL
+    lampTint *= FIRE;
+#endif
+    float lampLum = Lum(i.lamp.rgb), full = clear / PI * max(Lum(lampTint), 1e-6);
     float unhidden = saturate(1.35 * lampLum / max(full, 1e-6));
     float relief = coat > 0 ? clamp(turned / flat0, 0.35, 1.7) : saturate(0.55 + 0.45 * dot(bn, n));
     float open = saturate(i.lamp.w);
@@ -297,7 +342,7 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
         float3 hallway;
         float3 mirror = Mirrored(i.p, r, rough, i.lamp.rgb, hallway);
         float occ = saturate(open * 1.25 - 0.10);
-        L += F * (mirror * occ * lerp(1.0, 0.45, rough) + spec * lampColour.rgb * unhidden);
+        L += F * (mirror * occ * lerp(1.0, 0.45, rough) + spec * GLINT_OF(lampColour.rgb) * unhidden);
     }
     // The ambilight falls on the proscenium round the picture.
     if (glowRect.z > 0 && i.p.z < glowRect.w + 0.5 && n.z > 0.05)
@@ -310,7 +355,41 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
             L += c * n.z * (0.18 + 0.9 * albedo) * (mat == 9 ? 0.6 : 1.0);
         }
     }
+#ifdef HELL
+    // (A toe: the dark stays dark between the fires.)
+    if (mat == 16)
+    {
+        // The lava's own light, thrown up on the undersides of the rock overhead.
+        float under = saturate(0.45 - bn.y), tip = smoothstep(1.35, 0.2, i.p.y) + smoothstep(0.55, 0.95, open);
+        L += albedo * float3(1.0, 0.085, 0.009) * under * under * smoothstep(-0.8, 1.6, i.p.y) * smoothstep(0.30, 0.85, open) * (0.55 + 0.8 * tip) * level * (3.2 + 5.0 * smoothstep(1.2, hall.x, abs(i.p.x)));
+    }
+    // The eye adapts to firelight: stone, bone and bronze keep some of their own colour.
+    if (mat != 16 && mat != 4 && mat != 21 && mat != 8 && mat != 3) L = lerp(L, Lum(L) * float3(1.55, 0.90, 0.62), 0.50);
+    else if (mat == 16 || mat == 3) L = lerp(L, Lum(L) * float3(1.75, 0.80, 0.50), 0.32);
+    L *= room * 2.3;
+    L = L * (L / (L + 0.075)) * 1.10;
+    L = L * (0.975 + 0.025 * sin(now * 2.3) * sin(now * 3.7 + 1.0)) + emission;
+    // Smoke, lit by the lava: thicker low down and far off.
+    float smoke = 1 - exp(-dist * 0.013 * (1 + 0.9 * smoothstep(1.2, -1.6, i.p.y)));
+    L = lerp(L, float3(0.30, 0.026, 0.0030) * power, smoke * saturate(1.2 - emission.r));
+    L *= eye.w;
+#elif defined(SKYLIT)
+    L = max(L, 0);
+#if defined(DUNGEON)
+    L = L * (L / (L + 0.052)) * 1.18;
+#elif defined(MOON)
+    L = L * (L / (L + 0.034)) * 1.12;
+#elif defined(BARN)
+    // (A toe, as in Hell: lamplight is deep.)
+    L = L * (L / (L + 0.030)) * 1.05;
+#endif
+    L = L * room + emission;
+    // The air holds a little of the light outside.
+    if (!OUTSIDE(mat)) L = lerp(L, AIR * power, 1 - exp(-dist * AIR_THICK));
+    L *= eye.w;
+#else
     L = (L * room + emission) * eye.w;
+#endif
     // A shoulder for the brightest parts; below it the hall is as bright as the picture's own light says.
     L = L < 0.55 ? L : 0.55 + 0.45 * (1 - exp(-(L - 0.55) / 0.45));
     // Dithered in the target's own (sRGB) steps, so that dark walls do not band.
@@ -381,6 +460,7 @@ struct LuxuryConstants                                  // must match cbuffer V
     float m[16];
     float eye[4], lampColour[4], screen[4], glowRect[4], house[4], hall[4];
     float lamps[16][4];
+    float misc[4], head[4], flames[40][4];              // Hell's (kHellFireHlsl)
 };
 
 // A finished hall in the GPU's memory.
@@ -388,7 +468,7 @@ struct LuxuryScene
 {
     lux::Hall hall;
     Microsoft::WRL::ComPtr<ID3D12Resource> vertices, indices, colour, normal;
-    UINT vertexCount = 0, indexCount = 0;
+    UINT vertexCount = 0, indexCount = 0, lightCount = 0;       // the triangles that only add light follow the others
     double seconds = 0;
 };
 
@@ -401,6 +481,7 @@ struct LuxuryFrame
     float lamp[3] = {}, level = 0;                      // the light's colour (its largest channel 1) and level 0..1
     float house[3] = {}, room = 0;                      // the house light, and the Room slider 0..1
     float fade = 1;
+    float time = 0;                                     // seconds: Hell's fires move by it
     bool glow = false;
     float glowHalfW = 0, glowHalfH = 0;
     UINT gridX = 0, gridY = 0, emitters = 0;
@@ -414,12 +495,44 @@ typedef std::function<void(const std::string& line)> LuxuryLog;
 
 // The shaders by the name and target they compile under (the shader cache's pre-warm).
 struct LuxuryShader { const char* name; std::string text; const char* target; };
+// A hall's sky and lamps as the bake has them (room_luxury.h Air).
+inline std::string AirHlsl(int theme)
+{
+    const lux::Air& a = lux::AirOf(theme);
+    char s[900];
+    snprintf(s, sizeof(s), "static const float3 ZENITH = float3(%f, %f, %f), HORIZON = float3(%f, %f, %f), GLOW = float3(%f, %f, %f), BELOW = float3(%f, %f, %f), WARM = float3(%f, %f, %f), CYAN = float3(%f, %f, %f);\n"
+             "static const float FALL = %f, TIGHT = %f, SUN_AZ = %f, SUN_EL = %f;\n#define OUTSIDE(m) (((m) >= 43 && (m) <= 47) || ((m) >= 73 && (m) <= 76) || (m) == 81)\n",
+             a.zenith.x, a.zenith.y, a.zenith.z, a.horizon.x, a.horizon.y, a.horizon.z, a.glow.x * a.strong, a.glow.y * a.strong, a.glow.z * a.strong, a.below.x, a.below.y, a.below.z,
+             a.warm.x, a.warm.y, a.warm.z, a.second.x, a.second.y, a.second.z, a.fall, a.tight, a.az, a.el);
+    return s;
+}
+// The hall's pixel shader with a theme's materials in place of the theatre's.
+inline std::string ThemedShader(const char* define, const char* functions, const char* materials)
+{
+    const std::string whole = kLuxuryMainHlsl;
+    const size_t from = whole.find("//MATERIALS\n"), to = whole.find("//MATERIALS END\n");
+    // (Its functions come before the last #endif's branch closes: they sit between the two parts.)
+    return std::string("#define ") + define + " 1\n" + kLuxuryHlsl + functions + whole.substr(0, from) + materials + whole.substr(to);
+}
 inline std::vector<LuxuryShader> LuxuryShaders()
 {
     const std::string vs = "#define LUXURY_VS 1\n";
-    return { { "luxury-patches.hlsl", kLuxuryPatchHlsl, "cs_5_0" }, { "luxury-vs.hlsl", vs + kLuxuryHlsl, "vs_5_0" }, { "luxury-ps.hlsl", kLuxuryHlsl, "ps_5_0" },
+    const std::string nextSky = AirHlsl(lux::ThemeNext) + kNextAirHlsl + kSkyHlsl + kNextHlsl, heavenSky = AirHlsl(lux::ThemeHeaven) + kHeavenAirHlsl + kSkyHlsl + kHeavenHlsl,
+                      barnSky = AirHlsl(lux::ThemeBarn) + kBarnAirHlsl + kSkyHlsl + kBarnHlsl, moonSky = AirHlsl(lux::ThemeMoon) + kMoonAirHlsl + kSkyHlsl + kMoonHlsl,
+                      dungeonSky = AirHlsl(lux::ThemeDungeon) + kDungeonAirHlsl + kSkyHlsl + kDungeonHlsl;
+    // The dungeon's fires: golden, and behind the four constants a hall with a sky keeps (LuxuryRenderer).
+    const std::string fires = "#define FIRST_FLAME 4\n#define GLOW_HUE float3(0.60, 0.25, 0.062)\n#define FLAME_HUE float3(0.92, 1.18, 1.25)\n";
+    return { { "luxury-patches.hlsl", kLuxuryPatchHlsl, "cs_5_0" }, { "luxury-vs.hlsl", vs + kLuxuryHlsl + kLuxuryMainHlsl, "vs_5_0" }, { "luxury-ps.hlsl", std::string(kLuxuryHlsl) + kLuxuryMainHlsl, "ps_5_0" },
              { "luxury-glare-vs.hlsl", vs + kLuxuryGlareHlsl, "vs_5_0" }, { "luxury-glare-ps.hlsl", kLuxuryGlareHlsl, "ps_5_0" },
-             { "luxury-resolve-vs.hlsl", vs + kLuxuryResolveHlsl, "vs_5_0" }, { "luxury-resolve-ps.hlsl", kLuxuryResolveHlsl, "ps_5_0" } };
+             { "hell-ps.hlsl", ThemedShader("HELL", kHellHlsl, kHellMaterialsHlsl), "ps_5_0" }, { "hell-fire-vs.hlsl", vs + kHellFireHlsl, "vs_5_0" }, { "hell-fire-ps.hlsl", kHellFireHlsl, "ps_5_0" },
+             { "luxury-resolve-vs.hlsl", vs + kLuxuryResolveHlsl, "vs_5_0" }, { "luxury-resolve-ps.hlsl", kLuxuryResolveHlsl, "ps_5_0" },
+             { "next-ps.hlsl", ThemedShader("NEXT 1\n#define SKYLIT", nextSky.c_str(), kNextMaterialsHlsl), "ps_5_0" }, { "next-light-ps.hlsl", std::string("#define NEXT 1\n") + "#define SKYLIT 1\n" + kLuxuryHlsl + nextSky + kNextLightMain, "ps_5_0" },
+             { "next-glare-vs.hlsl", vs + kNextGlareHlsl, "vs_5_0" }, { "next-glare-ps.hlsl", kNextGlareHlsl, "ps_5_0" },
+             { "heaven-ps.hlsl", ThemedShader("HEAVEN 1\n#define SKYLIT", heavenSky.c_str(), kHeavenMaterialsHlsl), "ps_5_0" },
+             { "barn-ps.hlsl", ThemedShader("BARN 1\n#define SKYLIT", barnSky.c_str(), kBarnMaterialsHlsl), "ps_5_0" }, { "barn-light-ps.hlsl", std::string("#define BARN 1\n#define SKYLIT 1\n") + kLuxuryHlsl + barnSky + kBarnLightMain, "ps_5_0" },
+             { "moon-ps.hlsl", ThemedShader("MOON 1\n#define SKYLIT", moonSky.c_str(), kMoonMaterialsHlsl), "ps_5_0" },
+             { "dungeon-ps.hlsl", ThemedShader("DUNGEON 1\n#define SKYLIT", dungeonSky.c_str(), kDungeonMaterialsHlsl), "ps_5_0" }, { "dungeon-light-ps.hlsl", std::string("#define DUNGEON 1\n#define SKYLIT 1\n") + kLuxuryHlsl + dungeonSky + kDungeonLightMain, "ps_5_0" },
+             { "dungeon-fire-vs.hlsl", vs + fires + kHellFireHlsl, "vs_5_0" }, { "dungeon-fire-ps.hlsl", fires + kHellFireHlsl, "ps_5_0" } };
 }
 
 // Eye e's room-to-clip rows as the eye pass casts its rays (StandsProjection), depth reversed.
@@ -562,14 +675,16 @@ inline std::shared_ptr<LuxuryScene> BuildLuxuryScene(ID3D12Device* device, const
     lux::Progress() = 0.74f;
     std::vector<lux::GpuVertex> packed;
     lux::Pack(mesh, packed);
+    std::vector<uint32_t> order(mesh.i);
+    order.insert(order.end(), mesh.light.begin(), mesh.light.end());
     lux::Uploader up;
-    if (!up.Init(device) || !up.Buffer(packed.data(), packed.size() * sizeof(lux::GpuVertex), scene->vertices) || !up.Buffer(mesh.i.data(), mesh.i.size() * 4, scene->indices))
+    if (!up.Init(device) || !up.Buffer(packed.data(), packed.size() * sizeof(lux::GpuVertex), scene->vertices) || !up.Buffer(order.data(), order.size() * 4, scene->indices))
     { log("BuildLuxuryScene: FAIL the mesh's buffers"); return nullptr; }
-    if (shared && shared->colour && shared->normal) { scene->colour = shared->colour; scene->normal = shared->normal; }
+    if (shared && shared->colour && shared->normal && shared->hall.theme == hall.theme) { scene->colour = shared->colour; scene->normal = shared->normal; }
     else
     {
         lux::Textures tex;
-        if (!lux::DrawTextures(tex, cancel)) { log("BuildLuxuryScene: stopped"); return nullptr; }
+        if (!lux::DrawTextures(tex, hall.theme, cancel)) { log("BuildLuxuryScene: stopped"); return nullptr; }
         if (!up.Texture(tex.colour, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, scene->colour) || !up.Texture(tex.normal, DXGI_FORMAT_R8G8B8A8_UNORM, scene->normal))
         { log("BuildLuxuryScene: FAIL the textures"); return nullptr; }
     }
@@ -577,6 +692,7 @@ inline std::shared_ptr<LuxuryScene> BuildLuxuryScene(ID3D12Device* device, const
     if (!up.Finish()) { log("BuildLuxuryScene: FAIL the upload"); return nullptr; }
     scene->vertexCount = (UINT)packed.size();
     scene->indexCount = (UINT)mesh.i.size();
+    scene->lightCount = (UINT)mesh.light.size();
     scene->seconds = since();
     char line[256];
     snprintf(line, sizeof(line), "BuildLuxuryScene: %zu triangles, %zu vertices, %zu globes in %.2f s (mesh %.2f, tree %.2f, light %.2f at %d rays, textures and upload %.2f)",
@@ -690,7 +806,7 @@ private:
 inline bool SameHall(const lux::Hall& a, const lux::Hall& b)
 {
     const float d[] = { a.W - b.W, a.H - b.H, a.sag - b.sag, a.cyl.radius - b.cyl.radius, a.hw - b.hw, a.zF - b.zF, a.zB - b.zB, a.floor - b.floor,
-                        a.t0 - b.t0, a.riser - b.riser, a.pitch - b.pitch, a.z0 - b.z0, a.cx - b.cx, a.cornice - b.cornice, a.apex - b.apex };
+                        a.t0 - b.t0, a.riser - b.riser, a.pitch - b.pitch, a.z0 - b.z0, a.cx - b.cx, a.theme != b.theme ? 1.0f : 0.0f, a.cornice - b.cornice, a.apex - b.apex };
     for (float v : d) if (std::fabs(v) > 1e-3f) return false;
     return a.valid == b.valid && a.cyl.curved == b.cyl.curved;
 }
@@ -777,19 +893,38 @@ public:
         if (FAILED(device->CreateGraphicsPipelineState(&z, IID_PPV_ARGS(&depthPso_)))) { log("LuxuryRenderer: FAIL the depth pipeline"); return false; }
         g.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_EQUAL; g.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
         if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(hallPso_.ReleaseAndGetAddressOf())))) { log("LuxuryRenderer: FAIL the hall's pipeline"); return false; }
-        g.VS = bytes(3); g.PS = bytes(4); g.InputLayout = {};
+        g.PS = bytes(5);
+        if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&hellPso_)))) { log("LuxuryRenderer: FAIL Hell's pipeline"); return false; }
+        // The halls with a sky: {its blob, the theme}.
+        for (const std::array<int, 2>& q : { std::array<int, 2>{ 10, lux::ThemeNext }, std::array<int, 2>{ 14, lux::ThemeHeaven }, std::array<int, 2>{ 15, lux::ThemeBarn }, std::array<int, 2>{ 17, lux::ThemeMoon }, std::array<int, 2>{ 18, lux::ThemeDungeon } })
+        {
+            g.PS = bytes(q[0]);
+            if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&skyPso_[q[1]])))) { log("LuxuryRenderer: FAIL a sky hall's pipeline"); return false; }
+        }
         g.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
         D3D12_RENDER_TARGET_BLEND_DESC& add = g.BlendState.RenderTarget[0];
         add.BlendEnable = TRUE; add.SrcBlend = add.DestBlend = D3D12_BLEND_ONE; add.BlendOp = D3D12_BLEND_OP_ADD;
         add.SrcBlendAlpha = D3D12_BLEND_ZERO; add.DestBlendAlpha = D3D12_BLEND_ONE; add.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+        for (const std::array<int, 2>& q : { std::array<int, 2>{ 11, lux::ThemeNext }, std::array<int, 2>{ 16, lux::ThemeBarn }, std::array<int, 2>{ 16, lux::ThemeMoon }, std::array<int, 2>{ 19, lux::ThemeDungeon } })
+        {
+            g.PS = bytes(q[0]);
+            if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&lightPso_[q[1]])))) { log("LuxuryRenderer: FAIL the holograms' pipeline"); return false; }
+        }
+        g.VS = bytes(3); g.PS = bytes(4); g.InputLayout = {};
         if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&glarePso_)))) { log("LuxuryRenderer: FAIL the glare's pipeline"); return false; }
+        g.VS = bytes(6); g.PS = bytes(7);
+        if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&firePso_)))) { log("LuxuryRenderer: FAIL the fires' pipeline"); return false; }
+        g.VS = bytes(20); g.PS = bytes(21);
+        if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&dungeonFirePso_)))) { log("LuxuryRenderer: FAIL the dungeon's fires"); return false; }
+        g.VS = bytes(12); g.PS = bytes(13);
+        if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&nextGlarePso_)))) { log("LuxuryRenderer: FAIL the Future Room's glare"); return false; }
         // RESOLVE: two multisampled textures.
         srv.NumDescriptors = 2;
         D3D12_ROOT_PARAMETER rp{};
         rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rp.DescriptorTable = { 1, &srv };
         if (!RootSig(&rp, 1, nullptr, 0, D3D12_ROOT_SIGNATURE_FLAG_NONE, resolveSig_)) { log("LuxuryRenderer: FAIL the resolve's root signature"); return false; }
         D3D12_GRAPHICS_PIPELINE_STATE_DESC s{};
-        s.pRootSignature = resolveSig_.Get(); s.VS = bytes(5); s.PS = bytes(6);
+        s.pRootSignature = resolveSig_.Get(); s.VS = bytes(8); s.PS = bytes(9);
         s.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
         s.SampleMask = UINT_MAX; s.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID; s.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
         s.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE; s.NumRenderTargets = 2; s.RTVFormats[0] = kLuxuryColour; s.RTVFormats[1] = kLuxuryDistance; s.SampleDesc.Count = 1;
@@ -933,7 +1068,7 @@ public:
         const D3D12_VIEWPORT viewport{ 0, 0, (float)f.w, (float)f.h, 0, 1 };
         const D3D12_RECT scissor{ 0, 0, f.w, f.h };
         D3D12_VERTEX_BUFFER_VIEW vb{ s.vertices->GetGPUVirtualAddress(), s.vertexCount * (UINT)sizeof(lux::GpuVertex), (UINT)sizeof(lux::GpuVertex) };
-        D3D12_INDEX_BUFFER_VIEW ib{ s.indices->GetGPUVirtualAddress(), s.indexCount * 4, DXGI_FORMAT_R32_UINT };
+        D3D12_INDEX_BUFFER_VIEW ib{ s.indices->GetGPUVirtualAddress(), (s.indexCount + s.lightCount) * 4, DXGI_FORMAT_R32_UINT };
         const float none[4] = { 0, 0, 0, 0 };
         const D3D12_CPU_DESCRIPTOR_HANDLE target = Rtv(0), depth = dsv_->GetCPUDescriptorHandleForHeapStart();
         Barrier(cl, colour.Get(), kCompute, D3D12_RESOURCE_STATE_RENDER_TARGET);
@@ -950,13 +1085,47 @@ public:
                 // The light's colour, softened as a lamp's glass and the eye's own white soften it.
                 c.lampColour[k] = std::pow(std::fmax(f.lamp[k], 0.0f), 0.40f) * f.level * kGlobeRadiance;
                 c.house[k] = f.house[k];
+                // (These halls' lights have colours of their own: the default lamp colour leaves them so.)
+                if (lux::Skylit(s.hall.theme)) c.lampColour[k] *= std::min(std::pow(kDefaultLamp[k], -0.40f), 2.4f);
             }
             c.eye[3] = f.fade; c.lampColour[3] = f.level; c.house[3] = f.room;
             c.screen[0] = s.hall.W; c.screen[1] = s.hall.H; c.screen[2] = s.hall.cyl.curved ? s.hall.cyl.radius : 0; c.screen[3] = s.hall.cyl.halfWrap;
             c.glowRect[0] = f.glowHalfW; c.glowRect[1] = f.glowHalfH; c.glowRect[2] = f.glow && f.glowTexture && f.glowHalfW > 0 && f.glowHalfH > 0 ? 1.0f : 0.0f; c.glowRect[3] = s.hall.zF;
             const UINT lampCount = (UINT)std::min<size_t>(s.hall.lamps.size(), 16);
             c.hall[0] = s.hall.hw; c.hall[1] = (float)lampCount; c.hall[2] = s.hall.cornice; c.hall[3] = s.hall.apex;
-            for (UINT k = 0; k < lampCount; k++) { c.lamps[k][0] = s.hall.lamps[k].p.x; c.lamps[k][1] = s.hall.lamps[k].p.y; c.lamps[k][2] = s.hall.lamps[k].p.z; }
+            for (UINT k = 0; k < lampCount; k++) { c.lamps[k][0] = s.hall.lamps[k].p.x; c.lamps[k][1] = s.hall.lamps[k].p.y; c.lamps[k][2] = s.hall.lamps[k].p.z; c.lamps[k][3] = s.hall.lamps[k].power; }
+            const UINT first = lux::Skylit(s.hall.theme) ? 4u : 0u;     // (extra takes the first four)
+            const UINT flameCount = (UINT)std::min<size_t>(s.hall.flames.size(), 40 - first), emberCount = s.hall.hell ? 170 : 0;
+            c.misc[0] = f.time; c.misc[1] = (float)flameCount; c.misc[2] = (float)emberCount; c.misc[3] = s.hall.floor;
+            for (int k = 0; k < 3; k++) c.head[k] = 0.5f * (f.eye[0][k] + f.eye[1][k]);
+            for (UINT k = 0; k < flameCount; k++)
+            {
+                const lux::Flame& q = s.hall.flames[k];
+                c.flames[first + k][0] = q.p.x; c.flames[first + k][1] = q.p.y; c.flames[first + k][2] = q.p.z;
+                c.flames[first + k][3] = std::floor(q.w * 1000.0f) + std::min(q.h * 0.25f, 0.99f);      // its width in millimetres and a quarter of its height
+            }
+            if (lux::Skylit(s.hall.theme))
+            {
+                const lux::Hall& q = s.hall;
+                const bool heaven = q.theme == lux::ThemeHeaven;
+                const lux::V3 ring = heaven ? lux::V3(0, lux::RingLevel(q), lux::RingMiddle(q).z) : lux::RingMiddle(q);
+                const lux::Bezel z = q.next ? lux::Bezel(q) : lux::Bezel(q, heaven ? 0.46f : 0.15f);
+                const float n = lux::kNeonIn, own[4][4] = { { ring.x, ring.y, ring.z, 0 }, { z.hx + n * z.mx, z.top + n * z.mt, z.bottom - n * z.mb, z.Round(n) },
+                                                            { q.floor, q.t0 + (float)(lux::kRows - 1) * q.riser, q.z0 - 2.7f, q.z0 + 2.0f * q.pitch - 0.5f }, { q.bay, q.zB, q.arch, q.spring } };
+                memcpy(c.flames, own, sizeof(own));
+                if (q.theme == lux::ThemeMoon)
+                {
+                    const lux::Oct o = lux::MoonScreen(q), w = lux::MoonWindow(q);
+                    const float mid = 0.5f * lux::MoonBand(q), moon[4][4] = { { ring.x, ring.y, ring.z, 0 }, { o.s1 + mid, o.y1 + mid, o.y0 - mid, q.floor + 0.10f }, { -w.s1, -w.s0, w.y0, w.y1 }, { q.bay, q.zB, 0, 0 } };
+                    memcpy(c.flames, moon, sizeof(moon));
+                }
+                if (q.theme == lux::ThemeDungeon)
+                {
+                    const lux::Hoop o = lux::Hoops(q)[0]; const lux::Lancet w = lux::WindowOf(q); const lux::V3 d = lux::Moonbeam();
+                    const float own2[4][4] = { { o.c.x, o.c.y, o.c.z, o.r }, { w.r, w.y0, w.spring, w.R }, { d.x, d.y, d.z, 0 }, { q.bay, q.zB, 0, 0 } };
+                    memcpy(c.flames, own2, sizeof(own2));
+                }
+            }
             const UINT64 at = kSlot * (2 * f.slot + e);
             memcpy(mapped_ + at, &c, sizeof(c));
 
@@ -973,9 +1142,14 @@ public:
             cl->SetPipelineState(depthPso_.Get());
             cl->DrawIndexedInstanced(s.indexCount, 1, 0, 0, 0);
             cl->OMSetRenderTargets(1, &target, FALSE, &depth);
-            cl->SetPipelineState(hallPso_.Get());
+            cl->SetPipelineState(s.hall.hell ? hellPso_.Get() : (lux::Skylit(s.hall.theme) ? skyPso_[s.hall.theme].Get() : hallPso_.Get()));
             cl->DrawIndexedInstanced(s.indexCount, 1, 0, 0, 0);
-            if (f.level > 0) { cl->SetPipelineState(glarePso_.Get()); cl->DrawInstanced(6 * lampCount, 1, 0, 0); }
+            if (f.level > 0)
+            {
+                if (s.lightCount && lightPso_[s.hall.theme]) { cl->SetPipelineState(lightPso_[s.hall.theme].Get()); cl->DrawIndexedInstanced(s.lightCount, 1, s.indexCount, 0, 0); }
+                cl->SetPipelineState(s.hall.hell ? firePso_.Get() : s.hall.theme == lux::ThemeDungeon ? dungeonFirePso_.Get() : (lux::Skylit(s.hall.theme) ? nextGlarePso_.Get() : glarePso_.Get()));
+                cl->DrawInstanced(6 * (lampCount + 2 * flameCount + emberCount), 1, 0, 0);
+            }
 
             Barrier(cl, msColour_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             Barrier(cl, msDepth_.Get(), D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -1000,9 +1174,10 @@ public:
     }
 
 private:
+    static constexpr float kDefaultLamp[3] = { 1.0f, 0.456f, 0.147f };        // kRoomLightDefault, linear
     static constexpr float kGlobeRadiance = 175.0f;      // against the bake's 1, at level 1
-    static constexpr UINT64 kSlot = 512;
-    static_assert(sizeof(LuxuryConstants) <= 512, "a slot holds one eye's constants");
+    static constexpr UINT64 kSlot = 1280;
+    static_assert(sizeof(LuxuryConstants) <= kSlot, "a slot holds one eye's constants");
     static const D3D12_RESOURCE_STATES kCompute = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     static const D3D12_RESOURCE_STATES kRead = (D3D12_RESOURCE_STATES)(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     enum : UINT { PatchUav = 0, ResolveTable = 1, HallTables = 3, HeapSize = 3 + 4 * SLOTS_MAX };
@@ -1034,7 +1209,7 @@ private:
     UINT step_ = 0;
     uint8_t* mapped_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> patchSig_, hallSig_, resolveSig_;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> patchPso_, depthPso_, hallPso_, glarePso_, resolvePso_;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> patchPso_, depthPso_, hallPso_, glarePso_, hellPso_, firePso_, dungeonFirePso_, skyPso_[lux::Themes], lightPso_[lux::Themes], nextGlarePso_, resolvePso_;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap_, rtv_, dsv_;
     Microsoft::WRL::ComPtr<ID3D12Resource> patches_, constants_, msColour_, msDepth_;
 };

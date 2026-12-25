@@ -22,8 +22,8 @@ picture the rows are steeper, so that the recliners in front never hide its foot
 
 ## How it is built
 
-The other environments are materials on the room's six faces. This one is a mesh of about
-555,000 triangles, in three files:
+The room, the lounge and the cinemas are materials on the room's six faces. This one is a mesh of
+about 555,000 triangles, in three files (six more halls are built the same way: [XHALLS.md](XHALLS.md)):
 
 - **`room_luxury.h`** (CPU, no graphics API): `MakeHall` sizes the hall from the `Room`,
   `BuildMesh` models it, `Bvh` traces rays through it, and the bake works out for every vertex
@@ -58,6 +58,6 @@ lower resolution (60% at least) until it fits; the picture always keeps its full
   sound and leave the whole screen in view; then nine views are drawn and compared with rays
   through the same mesh. `--quick` leaves the 81 halls out. It writes `luxury-*.ppm` previews
   to `--out` (the folder must exist).
-- `SelfTestLuxury` (`--selftest`): the engine's own passes, flat and curved. Every picture pixel
+- `SelfTestLuxury` (`--selftest`): the engine's own passes, every hall, flat and curved. Every picture pixel
   must match the CPU reference, and none may fall on the wrong side of the hall's edge.
 - `TestRoomLuxury` in `playback_test`: the rows and the room's bounds.
