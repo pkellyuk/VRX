@@ -468,8 +468,21 @@ internal sealed partial class FloatingBrowser : IFloatingPanel, IFloatingTextTar
             return true;
         }
     }
+    // The Windows version as Chromium asks for it: 6.2 unless app.manifest declares Windows 10.
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private struct WindowsVersion
+    {
+        public int Size, Major, Minor, Build, Platform;
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 128)] public string ServicePack;
+    }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "GetVersionExW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool GetWindowsVersion(ref WindowsVersion version);
+
     internal static async Task SmokeTest(string output)
     {
+        var windows = new WindowsVersion { Size = System.Runtime.InteropServices.Marshal.SizeOf<WindowsVersion>() };
+        if (!GetWindowsVersion(ref windows) || windows.Major < 10)
+            throw new Exception($"Windows says it is version {windows.Major}.{windows.Minor}: app.manifest must declare Windows 10, or Chromium ends VRX");
         BrowserPermissionStore.SmokeTest(output);
         string html = "<html><body style='background:#152236;color:white;font:24px sans-serif'><h1>VRX browser test</h1><input id='field' style='font:24px sans-serif;display:block'><button id='clicker' onclick='window.clicks=(window.clicks||0)+1' style='font:24px sans-serif;margin-top:12px'>Click test</button><p>Independent floating browser</p></body></html>";
         string url = "data:text/html;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(html));
