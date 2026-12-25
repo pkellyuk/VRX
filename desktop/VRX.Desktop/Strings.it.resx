@@ -1683,4 +1683,6 @@ L'operazione non può essere annullata. I giochi non ancora configurati partono 
   <data name="UbuntuCheckingDestination" xml:space="preserve"><value>Verifica della cartella di destinazione…</value></data>
   <data name="UbuntuHelperExited" xml:space="preserve"><value>Il processo di supporto si è chiuso. Riprova ad avviare Ubuntu.</value></data>
 
+  <data name="LoadingTheatre" xml:space="preserve"><value>Preparazione della tua sala…</value></data>
+  <data name="LoadingWait" xml:space="preserve"><value>Attendi un momento</value></data>
 </root>

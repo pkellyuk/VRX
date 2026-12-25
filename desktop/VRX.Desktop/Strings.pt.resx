@@ -1683,4 +1683,6 @@ Isso não pode ser desfeito. Os jogos que você ainda não configurou continuam 
   <data name="UbuntuCheckingDestination" xml:space="preserve"><value>A verificar a pasta de destino…</value></data>
   <data name="UbuntuHelperExited" xml:space="preserve"><value>O processo auxiliar terminou. Tente iniciar o Ubuntu novamente.</value></data>
 
+  <data name="LoadingTheatre" xml:space="preserve"><value>Preparando seu cinema…</value></data>
+  <data name="LoadingWait" xml:space="preserve"><value>Aguarde um momento</value></data>
 </root>

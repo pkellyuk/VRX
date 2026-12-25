@@ -172,6 +172,7 @@ using Microsoft::WRL::ComPtr;
 #include "room_future_loft.h"
 #include "room_life.h"
 #include "room_luxury_gpu.h"
+#include "loading_panel.h"
 #include "room_life_shader.h"
 #include "floating_panel_shader.h"
 
@@ -327,6 +328,8 @@ struct Options
     uint32_t roomLightColor = kRoomLightDefault;    // its colour, 0xRRGGBB
     int roomEnv = kRoomEnvRoom;         // the room's environment: room, cinema, open air, lounge, theatre (room.h kRoomEnv*, XENV.md)
     RoomLifeSettings life;
+    std::wstring loadingTitle = L"Preparing your theatre\u2026";    // the panel shown while the luxury theatre is built, in the
+    std::wstring loadingWait = L"Please wait a moment";             // desktop app's language
     int roomSeat = kRoomSeatMiddle;     // the theatre: your seat, front, middle or rear (room.h kRoomSeat*), which sets the screen's distance
     bool benchRoom = false;             // --bench-room (with --selftest): the offline room benchmark
     bool benchTheatreOnly = false;      // --bench-theatre (with --selftest): only its theatre timing (BenchTheatre)
@@ -639,6 +642,16 @@ struct App
     LuxuryLoader luxuryLoader;
     lux::Hall luxuryWanted;
     std::shared_ptr<LuxuryScene> luxuryScene;
+    // The panel that asks to wait while the hall is built: a quad layer of its own (LoadingPanel),
+    // made when it is first needed.
+    LoadingPanel loadingPanel;
+    XrSwapchain loadingSc = XR_NULL_HANDLE;
+    std::vector<XrSwapchainImageD3D12KHR> loadingImages;
+    ComPtr<ID3D12Resource> loadingUp[RING];
+    uint8_t* loadingMapped[RING] = {};
+    bool loadingFailed = false;
+    float loadingShown = 0, loadingBar = 0;              // its fade, and its bar (which only grows)
+    double loadingLast = 0;
     double luxurySince = 0;                              // when the scene was first shown: the lights come up
     bool luxuryFailed = false;                           // no video memory for its targets: the plain room stays
     std::vector<std::pair<UINT64, std::shared_ptr<void>>> luxuryRetired;    // what the GPU may still read, by fence value
@@ -1128,6 +1141,8 @@ static bool ParseArgs(int argc, char** argv, Options* opt)
         if (!strcmp(a, "--freeze-pose")) { opt->freezePose = true; continue; }
         if (!strcmp(a, "--head-locked")) { opt->headLocked = true; continue; }
         if (!strcmp(a, "--keep-dashboard")) { opt->keepDashboard = true; continue; }
+        if (!strncmp(a, "--loading-title=", 16)) { opt->loadingTitle = std::wstring(winrt::to_hstring(a + 16)); continue; }
+        if (!strncmp(a, "--loading-wait=", 15)) { opt->loadingWait = std::wstring(winrt::to_hstring(a + 15)); continue; }
         if (!strncmp(a, "--controller-menu=", 18)) { opt->controllerMenuName = std::wstring(winrt::to_hstring(a + 18)); continue; }
         if (!strcmp(a, "--depth-lie")) { opt->depthLie = true; continue; }
         if (!strncmp(a, "--ab=", 5)) { opt->abSeconds = atof(a + 5); continue; }
@@ -6445,6 +6460,87 @@ static void UpdateLuxury(App& app, bool wanted, const Room& room, float width, f
     }
 }
 
+static UINT LoadingPitch() { return (UINT)((LoadingPanel::W * 4 + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1)); }
+
+// The waiting panel's words, swapchain and upload buffers. Without them the hall still loads.
+static bool EnsureLoadingPanel(App& app)
+{
+    if (app.loadingSc != XR_NULL_HANDLE) return true;
+    if (app.loadingFailed) return false;
+    app.loadingFailed = true;
+    if (!app.loadingPanel.Prepare(app.opt.loadingTitle, app.opt.loadingWait)) { Log("EnsureLoadingPanel: FAIL its words"); return false; }
+    for (int i = 0; i < RING; i++)
+    {
+        if (!lux::Committed(app.device.Get(), D3D12_HEAP_TYPE_UPLOAD, lux::BufferDesc((UINT64)LoadingPitch() * LoadingPanel::H), D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, app.loadingUp[i]) ||
+            FAILED(app.loadingUp[i]->Map(0, nullptr, (void**)&app.loadingMapped[i]))) { Log("EnsureLoadingPanel: FAIL its upload buffer"); return false; }
+    }
+    XrSwapchainCreateInfo sc{ XR_TYPE_SWAPCHAIN_CREATE_INFO };
+    sc.sampleCount = 1; sc.width = LoadingPanel::W; sc.height = LoadingPanel::H; sc.faceCount = 1; sc.arraySize = 1; sc.mipCount = 1;
+    sc.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT | XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
+    sc.format = app.colorFormat;
+    XrSwapchain made = XR_NULL_HANDLE;
+    const XrResult r = xrCreateSwapchain_(app.session, &sc, &made);
+    if (XR_FAILED(r)) { Log("EnsureLoadingPanel: swapchain %s - loading without the panel", XRStr(r)); return false; }
+    uint32_t n = 0;
+    xrEnumImages_(made, 0, &n, nullptr);
+    app.loadingImages.assign(n, { XR_TYPE_SWAPCHAIN_IMAGE_D3D12_KHR });
+    xrEnumImages_(made, n, &n, (XrSwapchainImageBaseHeader*)app.loadingImages.data());
+    if (n == 0 || !app.loadingImages[0].texture) { xrDestroySwapchain_(made); Log("EnsureLoadingPanel: the swapchain has no images"); return false; }
+    app.loadingSc = made;
+    app.loadingFailed = false;
+    Log("EnsureLoadingPanel: exit ok (%dx%d, %u images)", LoadingPanel::W, LoadingPanel::H, n);
+    return true;
+}
+
+// Moves the panel's fade and bar on by a frame; true while any of it shows.
+static bool UpdateLoadingPanel(App& app, bool luxuryRoom, double now)
+{
+    const bool waiting = luxuryRoom && !app.luxuryScene && !app.luxuryFailed && !app.luxuryLoader.Failed();
+    const float dt = (float)std::min(std::max(now - app.loadingLast, 0.0), 0.1);
+    app.loadingLast = now;
+    if (waiting && app.loadingShown <= 0) app.loadingBar = 0;
+    app.loadingShown = std::min(std::max(app.loadingShown + (waiting ? dt / 0.25f : -dt / 0.35f), 0.0f), 1.0f);
+    // The bar glides to where the work is, and fills when it is done.
+    const float target = waiting ? lux::Progress().load() : 1.0f;
+    app.loadingBar = std::max(app.loadingBar, app.loadingBar + (target - app.loadingBar) * (1.0f - std::exp(-dt * (waiting ? 4.0f : 14.0f))));
+    return app.loadingShown > 0 && (luxuryRoom || !waiting) && EnsureLoadingPanel(app);
+}
+
+static void RecordLoadingPanel(App& app, int ring, ID3D12Resource* image, double now)
+{
+    ID3D12GraphicsCommandList* cl = app.cmdList.Get();
+    app.loadingPanel.Compose(app.loadingBar, now, app.loadingShown, app.loadingMapped[ring], LoadingPitch());
+    Transition(cl, image, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_DEST);
+    D3D12_TEXTURE_COPY_LOCATION dst{}, src{};
+    dst.pResource = image; dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    src.pResource = app.loadingUp[ring].Get(); src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    src.PlacedFootprint.Footprint = { (DXGI_FORMAT)app.colorFormat, (UINT)LoadingPanel::W, (UINT)LoadingPanel::H, 1, LoadingPitch() };
+    cl->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+    Transition(cl, image, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_RENDER_TARGET);
+}
+
+// Between the viewer and the screen, a little under the middle of the picture. `eye`: the
+// recentre point in the screen's own frame.
+static XrCompositionLayerQuad LoadingQuad(const App& app, const XrPosef& screen, const float eye[3])
+{
+    const float far1 = std::max(std::sqrt(eye[0] * eye[0] + eye[1] * eye[1] + eye[2] * eye[2]), 0.1f), d = std::min(2.4f, 0.6f * far1), t = 1.0f - d / far1;
+    const float p[3] = { eye[0] * t, eye[1] * t - 0.14f * d, eye[2] * t };
+    float S[3][3];
+    QuatRows(screen.orientation, S);
+    XrCompositionLayerQuad q{ XR_TYPE_COMPOSITION_LAYER_QUAD };
+    q.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+    q.space = app.space;
+    q.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+    q.subImage.swapchain = app.loadingSc;
+    q.subImage.imageRect = { { 0, 0 }, { LoadingPanel::W, LoadingPanel::H } };
+    q.pose = screen;
+    q.pose.position.x += S[0][0] * p[0] + S[0][1] * p[1] + S[0][2] * p[2];
+    q.pose.position.y += S[1][0] * p[0] + S[1][1] * p[1] + S[1][2] * p[2];
+    q.pose.position.z += S[2][0] * p[0] + S[2][1] * p[1] + S[2][2] * p[2];
+    q.size = { 0.44f * d, 0.44f * d * LoadingPanel::H / LoadingPanel::W };
+    return q;
+}
+
 // Ray-cast the curved screen into `eyes` (UAV at rest) from `picture` (the warp's
 // output, COPY_SOURCE as RecordWarp leaves it; left that way). With eyeImg, copy
 // the result into the acquired swapchain image (RENDER_TARGET at rest).
@@ -11153,7 +11249,7 @@ static void RunFrameLoop(App& app)
         XrCompositionLayerProjection roomProj{ XR_TYPE_COMPOSITION_LAYER_PROJECTION };
         XrCompositionLayerProjectionView roomViews[VIEWS];
         XrCompositionLayerQuad quads[VIEWS] = {};
-        XrCompositionLayerQuad glowQuad{};
+        XrCompositionLayerQuad glowQuad{}, loadingQuad{};
         XrCompositionLayerProjection proj{ XR_TYPE_COMPOSITION_LAYER_PROJECTION };
         uint32_t compositedPanels = 0;
         XrCompositionLayerProjectionView pviews[VIEWS];
@@ -11443,6 +11539,11 @@ static void RunFrameLoop(App& app)
             const bool worldLayer = app.opt.worldColor != 0 && !app.opt.headLocked && !curvedScreen && !roomOn && app.worldSc != XR_NULL_HANDLE;
             if (ok && worldLayer && !worldImage.Acquire(app.worldSc, xrAcquireImage_, xrWaitImage_))
                 Log("RunFrameLoop: world colour image acquire failed (%d) - black this frame", (int)worldImage.result);
+            // The luxury theatre is being built: a panel says so.
+            XrReadyImage loadingImage;
+            if (UpdateLoadingPanel(app, luxuryRoom, NowSeconds()) && ok && !loadingImage.Acquire(app.loadingSc, xrAcquireImage_, xrWaitImage_))
+                Log("RunFrameLoop: loading panel image acquire failed (%d) - no panel this frame", (int)loadingImage.result);
+            bool drewLoading = false;
             bool drewWorld = false;
             const uint32_t cIdx = colorImage.index, dIdx = depthImage.index;
             bool drewSource = false, stereo = false, drewGlow = false, drewRoom = false;
@@ -11759,6 +11860,11 @@ static void RunFrameLoop(App& app)
                     }
                     RecordWarpOutputsBackToUav(app, target);
                 }
+                if (loadingImage.ready)
+                {
+                    RecordLoadingPanel(app, ring, app.loadingImages[loadingImage.index].texture, NowSeconds());
+                    drewLoading = true;
+                }
                 app.cmdList->Close();
                 UINT64 fv = SubmitAndSignal(app);
                 if (drewSource) app.sources.MarkRead(source, SourceFrames::Reader::Graphics, fv);
@@ -11775,6 +11881,7 @@ static void RunFrameLoop(App& app)
             const bool releasedGlow = glowImage.Release(xrReleaseImage_);
             if (!worldImage.Release(xrReleaseImage_)) { Log("RunFrameLoop: world colour release failed - black this frame"); drewWorld = false; }
             if (!releasedColor || !releasedDepth || !releasedEyes) { Log("RunFrameLoop: swapchain release failed"); ok = false; app.stop = true; }
+            if (!loadingImage.Release(xrReleaseImage_)) { Log("RunFrameLoop: loading panel release failed - no panel this frame"); drewLoading = false; }
             if (!releasedGlow) { Log("RunFrameLoop: ambilight release failed - no glow this frame"); drewGlow = false; }
 
             if (ok && drewSource)
@@ -11884,6 +11991,11 @@ static void RunFrameLoop(App& app)
                         quads[e].size = screen.size;
                         layers[layerCount++] = (const XrCompositionLayerBaseHeader*)&quads[e];
                     }
+                }
+                if (drewLoading)
+                {
+                    loadingQuad = LoadingQuad(app, screen.pose, roomKey + 2);
+                    layers[layerCount++] = (const XrCompositionLayerBaseHeader*)&loadingQuad;
                 }
             }
             repCpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
@@ -12368,6 +12480,7 @@ static void Shutdown(App& app)
     if (app.eyeSc) xrDestroySwapchain_(app.eyeSc);
     if (app.worldSc) xrDestroySwapchain_(app.worldSc);
     if (app.ambiSc) xrDestroySwapchain_(app.ambiSc);
+    if (app.loadingSc) xrDestroySwapchain_(app.loadingSc);
     if (app.depthSc) xrDestroySwapchain_(app.depthSc);
     if (app.session) xrDestroySession_(app.session);
     if (app.instance) xrDestroyInstance_(app.instance);

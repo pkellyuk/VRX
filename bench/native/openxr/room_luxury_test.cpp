@@ -25,6 +25,7 @@
 #include "room.h"
 #include "room_luxury.h"
 #include "room_luxury_gpu.h"
+#include "loading_panel.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -167,6 +168,44 @@ int main(int argc, char** argv)
         else if (a == "--rays" && i + 1 < argc) rays = atoi(argv[++i]);
         else if (a == "--quick") quick = true;
         else { printf("unknown argument %s\n", a.c_str()); return 2; }
+    }
+    // The panel that asks to wait, in Latin and in Japanese: words, a bar that grows, clear corners.
+    {
+        const wchar_t* words[2][2] = { { L"Preparing your theatre\u2026", L"Please wait a moment" }, { L"\u30b7\u30a2\u30bf\u30fc\u3092\u6e96\u5099\u3057\u3066\u3044\u307e\u3059\u2026", L"\u3057\u3070\u3089\u304f\u304a\u5f85\u3061\u304f\u3060\u3055\u3044" } };
+        for (int l = 0; l < 2; l++)
+        {
+            LoadingPanel panel;
+            const size_t pitch = LoadingPanel::W * 4;
+            std::vector<uint8_t> px[3];
+            bool ok = panel.Prepare(words[l][0], words[l][1]);
+            const float bar[3] = { 0.1f, 0.6f, 0.6f }, fade[3] = { 1, 1, 0 };
+            size_t gold[3] = {}, bright = 0;
+            for (int k = 0; ok && k < 3; k++)
+            {
+                px[k].resize(pitch * LoadingPanel::H);
+                panel.Compose(bar[k], 0.8, fade[k], px[k].data(), pitch);
+                for (int x = 0; x < LoadingPanel::W; x++) gold[k] += px[k][pitch * 222 + 4 * x] > 150;
+            }
+            // It is drawn on the frame loop's thread, so it must be quick.
+            const auto t0 = std::chrono::steady_clock::now();
+            for (int k = 0; ok && k < 50; k++) panel.Compose(0.02f * k, 0.03 * k, 1, px[2].data(), pitch);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 50;
+            printf("the waiting panel takes %.2f ms a frame\n", ms);
+            Check(ms < 4, "the waiting panel is quick");
+            for (int y = 40; ok && y < 200; y++) for (int x = 0; x < LoadingPanel::W; x++) bright += px[1][pitch * y + 4 * x + 2] > 140;
+            ok = ok && px[1][3] == 0 && px[1][pitch * 140 + 4 * 60 + 3] == 238 && bright > 2000 && gold[1] > gold[0] + 300 && gold[2] == 0;
+            Check(ok, l ? "the waiting panel, in Japanese" : "the waiting panel");
+            if (ok)
+            {
+                FILE* file = nullptr;
+                if (!fopen_s(&file, (out + (l ? "/loading-ja.ppm" : "/loading-en.ppm")).c_str(), "wb") && file)
+                {
+                    fprintf(file, "P6\n%d %d\n255\n", LoadingPanel::W, LoadingPanel::H);
+                    for (size_t i = 0; i < px[1].size(); i += 4) fwrite(&px[1][i], 1, 3, file);
+                    fclose(file);
+                }
+            }
+        }
     }
     // Every seat, screen shape and curve gives a sound hall.
     if (!quick)

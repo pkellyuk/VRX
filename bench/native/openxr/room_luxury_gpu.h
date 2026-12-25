@@ -549,14 +549,17 @@ inline std::shared_ptr<LuxuryScene> BuildLuxuryScene(ID3D12Device* device, const
     auto stopped = [cancel]() { return cancel && cancel->load(); };
     auto scene = std::make_shared<LuxuryScene>();
     scene->hall = hall;
+    lux::Progress() = 0.02f;
     lux::Mesh mesh;
     if (!lux::BuildMesh(hall, mesh)) { log("BuildLuxuryScene: FAIL the mesh"); return nullptr; }
     const double meshed = since();
+    lux::Progress() = 0.05f;
     lux::Bvh bvh;
     bvh.Build(mesh);
     const double treed = since();
     if (stopped() || !lux::BakeLight(hall, mesh, bvh, rays, cancel)) { log("BuildLuxuryScene: stopped - another hall is wanted"); return nullptr; }
     const double baked = since();
+    lux::Progress() = 0.74f;
     std::vector<lux::GpuVertex> packed;
     lux::Pack(mesh, packed);
     lux::Uploader up;
@@ -570,6 +573,7 @@ inline std::shared_ptr<LuxuryScene> BuildLuxuryScene(ID3D12Device* device, const
         if (!up.Texture(tex.colour, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, scene->colour) || !up.Texture(tex.normal, DXGI_FORMAT_R8G8B8A8_UNORM, scene->normal))
         { log("BuildLuxuryScene: FAIL the textures"); return nullptr; }
     }
+    lux::Progress() = 0.97f;
     if (!up.Finish()) { log("BuildLuxuryScene: FAIL the upload"); return nullptr; }
     scene->vertexCount = (UINT)packed.size();
     scene->indexCount = (UINT)mesh.i.size();
@@ -607,7 +611,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         device_ = device; log_ = log; prepare_ = prepare; forget_ = false;
         wanted_ = std::make_shared<lux::Hall>(hall);
-        ready_ = nullptr; cancel_ = true; failed_ = false;
+        ready_ = nullptr; cancel_ = true; failed_ = false; lux::Progress() = 0.0f;
         if (!thread_.joinable()) thread_ = std::thread([this]() { Run(); });
         wake_.notify_all();
     }

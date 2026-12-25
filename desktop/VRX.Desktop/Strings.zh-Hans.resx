@@ -1683,4 +1683,6 @@
   <data name="UbuntuCheckingDestination" xml:space="preserve"><value>正在检查目标文件夹…</value></data>
   <data name="UbuntuHelperExited" xml:space="preserve"><value>Ubuntu 辅助进程已退出。请尝试重新启动 Ubuntu。</value></data>
 
+  <data name="LoadingTheatre" xml:space="preserve"><value>正在准备您的影院…</value></data>
+  <data name="LoadingWait" xml:space="preserve"><value>请稍候</value></data>
 </root>

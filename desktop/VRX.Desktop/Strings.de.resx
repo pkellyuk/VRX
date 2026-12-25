@@ -1683,4 +1683,6 @@ Dies kann nicht rückgängig gemacht werden. Noch nicht eingerichtete Spiele sta
   <data name="UbuntuCheckingDestination" xml:space="preserve"><value>Zielordner wird geprüft…</value></data>
   <data name="UbuntuHelperExited" xml:space="preserve"><value>Das Ubuntu-Hilfsprogramm wurde beendet. Versuche erneut, Ubuntu zu starten.</value></data>
 
+  <data name="LoadingTheatre" xml:space="preserve"><value>Ihr Kino wird vorbereitet…</value></data>
+  <data name="LoadingWait" xml:space="preserve"><value>Bitte einen Moment Geduld</value></data>
 </root>

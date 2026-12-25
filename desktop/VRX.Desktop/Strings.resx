@@ -747,4 +747,6 @@ This cannot be undone. Games you have not set up yet still start from the base s
   <data name="UbuntuCheckingDestination" xml:space="preserve"><value>Checking the destination folder…</value></data>
   <data name="UbuntuHelperExited" xml:space="preserve"><value>The Ubuntu helper exited. Try starting Ubuntu again.</value></data>
 
+  <data name="LoadingTheatre" xml:space="preserve"><value>Preparing your theatre…</value></data>
+  <data name="LoadingWait" xml:space="preserve"><value>Please wait a moment</value></data>
 </root>

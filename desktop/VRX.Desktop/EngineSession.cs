@@ -83,6 +83,8 @@ public sealed class EngineSession
             StandardErrorEncoding = System.Text.Encoding.UTF8 };
         foreach (string arg in Arguments(app, window, profile, control)) start.ArgumentList.Add(arg);
         start.ArgumentList.Add("--controller-menu=" + ControllerMenuName);
+        start.ArgumentList.Add("--loading-title=" + Loc.Get("LoadingTheatre"));
+        start.ArgumentList.Add("--loading-wait=" + Loc.Get("LoadingWait"));
         var child = new Process { StartInfo = start };
         Debug.WriteLine($"[Engine] start {engine} for {(screen ? "display " + window.Monitor : app.FullPath)} pid {app.Pid}: {string.Join(' ', start.ArgumentList)}");
         try

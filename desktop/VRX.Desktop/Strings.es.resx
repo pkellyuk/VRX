@@ -1683,4 +1683,6 @@ No se puede deshacer. Los juegos que aún no has configurado siguen partiendo de
   <data name="UbuntuCheckingDestination" xml:space="preserve"><value>Comprobando la carpeta de destino…</value></data>
   <data name="UbuntuHelperExited" xml:space="preserve"><value>El proceso auxiliar se cerró. Intenta iniciar Ubuntu de nuevo.</value></data>
 
+  <data name="LoadingTheatre" xml:space="preserve"><value>Preparando tu cine…</value></data>
+  <data name="LoadingWait" xml:space="preserve"><value>Espera un momento</value></data>
 </root>

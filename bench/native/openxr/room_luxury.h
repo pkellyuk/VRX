@@ -70,6 +70,11 @@ inline float Hash01(uint32_t a, uint32_t b = 0, uint32_t c = 0) { return (float)
 // What each of ParallelFor's threads does first (the engine lowers their priority).
 inline void (*&ThreadStart())() { static void (*start)() = nullptr; return start; }
 
+// How much of the hall being built is done, 0 to 1, for the panel that asks to wait. A guess
+// from how long each part usually takes.
+inline std::atomic<float>& Progress() { static std::atomic<float> done{ 0.0f }; return done; }
+inline void Report(float from, float to, int i, int n) { if ((i & 1023) == 0) Progress() = from + (to - from) * (float)i / (float)n; }
+
 template <typename Body>
 inline void ParallelFor(int count, int chunk, Body body, const std::atomic<bool>* cancel = nullptr)
 {
@@ -1421,6 +1426,7 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
     // as grids of patches.
     ParallelFor(n, 256, [&](int i)
     {
+        Report(0.10f, 0.30f, i, n);
         Vertex& x = m.v[i];
         x.lamp = x.bounce = V3(); x.left = x.right = 0;
         const V3 o = x.p + x.n * lift;
@@ -1487,6 +1493,7 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
     std::vector<uint8_t> buried(n, 0);
     ParallelFor(n, 128, [&](int i)
     {
+        Report(0.30f, 0.65f, i, n);
         Vertex& x = m.v[i];
         const V3 o = x.p + x.n * lift;
         const V3 t = Norm(Cross(x.n, std::fabs(x.n.y) < 0.9f ? V3(0, 1, 0) : V3(1, 0, 0))), bb = Cross(x.n, t);
@@ -1791,6 +1798,7 @@ inline bool DrawTextures(Textures& out, const std::atomic<bool>* cancel = nullpt
     {
         int n = kTexSize;
         std::vector<Texel> level((size_t)n * n);
+        Progress() = 0.74f + 0.22f * (float)layer / (float)TexLayers;
         ParallelFor(n, 8, [&](int y)
         {
             for (int x = 0; x < n; x++)

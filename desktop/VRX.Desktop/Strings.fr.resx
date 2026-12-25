@@ -1683,4 +1683,6 @@ Cette action est irréversible. Les jeux pas encore configurés partent toujours
   <data name="UbuntuCheckingDestination" xml:space="preserve"><value>Vérification du dossier de destination…</value></data>
   <data name="UbuntuHelperExited" xml:space="preserve"><value>Le processus auxiliaire d’Ubuntu s’est arrêté. Réessayez de démarrer Ubuntu.</value></data>
 
+  <data name="LoadingTheatre" xml:space="preserve"><value>Préparation de votre salle…</value></data>
+  <data name="LoadingWait" xml:space="preserve"><value>Veuillez patienter un instant</value></data>
 </root>

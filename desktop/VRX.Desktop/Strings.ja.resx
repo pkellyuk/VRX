@@ -1683,4 +1683,6 @@
   <data name="UbuntuCheckingDestination" xml:space="preserve"><value>移動先のフォルダーを確認中…</value></data>
   <data name="UbuntuHelperExited" xml:space="preserve"><value>Ubuntu の補助プロセスが終了しました。Ubuntu を起動し直してください。</value></data>
 
+  <data name="LoadingTheatre" xml:space="preserve"><value>シアターを準備しています…</value></data>
+  <data name="LoadingWait" xml:space="preserve"><value>しばらくお待ちください</value></data>
 </root>
