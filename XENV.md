@@ -15,6 +15,7 @@ Room section dresses the same room three more ways:
 | **Hell** | Red-black basalt, warped glowing fissures, lava channels in the floor, dark furnace arches with iron bars, massive wall ribs, glowing inscriptions and a hot cracked ceiling. |
 | **Cyberpunk neon cinema** | Tiered blue-black seats, graphite acoustic fins, cyan upright lights, magenta rails and ceiling strips, illuminated city displays, control panels and blue aisle lighting. |
 | **Starship cinema** | Tiered slate-blue seats inside brushed-alloy bulkheads, illuminated structural ribs, technical panels, ceiling vents, hazard markings and framed space-view ports showing stars, nebula haze and a blue planet. |
+| **Luxury home theatre** | A private cinema in honey walnut and red damask: a carved proscenium, three rows of red leather recliners, opal globe lamps and a painted night sky lit by blue coves. It is a real mesh with its own renderer: see [XLUXURY.md](XLUXURY.md). |
 
 Dungeon (5) and Hell (6) use the same convex room bounds as Room, including curved
 fronts and floating-window wall constraints. Their architectural relief and fittings
@@ -25,7 +26,7 @@ Materials have no baked-in brightness floor. Sconces and lounge downlights also 
 the unsaturated lamp strength, so they continue to dim across the control's range.
 `room_themes.h` shares the material program between C++ and HLSL so the GPU self-test
 compares the same materials in both eyes. Details filter over pixel footprints.
-The desktop's v19 control snapshot accepts environment values 0–8; older versions
+The desktop's v19 control snapshot accepts environment values 0–9; older versions
 keep their original ranges. `--room-env=dungeon` and `--room-env=hell` also work.
 
 The futuristic cinemas (7 and 8) use the theatre's actual seat mesh, row layout and

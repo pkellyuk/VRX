@@ -335,7 +335,7 @@
     <value>Umgebung</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Wo der Bildschirm steht. Raum (Standard): der schlichte Raum, klar und ruhig, mit Glaswänden, Spiegelungen und einem Licht, das Sie unten wählen. Unter freiem Himmel: ein Bildschirm auf einem Feld unter den Sternen, mit flachen Hügeln am Horizont; der Bildschirm beleuchtet den Boden vor sich. Lounge: ein Heimkino – Eichenboden mit Teppich, getäfelte Wände mit je zwei Lampen pro Seite, Deckenspots (beide vom Raumlicht beleuchtet) und Holzlamellen hinter dem Bildschirm. Kino mit Sitzplätzen: ein Kinosaal mit ansteigenden Sitzreihen um Sie herum – Samtvorhänge, schwarze Maskierung um den Bildschirm, gemusterter Teppich mit Stufenlichtern an den Gängen und Wandleuchten, die vom Raumlicht beleuchtet werden; wählen Sie unten Ihren Sitzplatz, der den Abstand zum Bildschirm bestimmt. Kerker: verwitterter Stein, vergitterte Bögen, Ketten, Bodengitter und Fackelschein. Hölle: dunkler Basalt, glühende Ofenbögen, leuchtende Inschriften und Lavaspalten. Cyberpunk-Neonkino: ansteigende Sitzreihen, Cyan- und Magenta-Licht, Akustikpaneele und Stadt-Displays. Raumschiffkino: ansteigende Sitzreihen zwischen Metallschotten, leuchtende Spanten und Sichtfenster mit Sternen und einem blauen Planeten. Jede Umgebung wird wie der Raum vom Bild beleuchtet, und der Regler „Raum“ bestimmt, wie stark ihre Oberflächen reflektieren. Wenn Sie eine wählen, während der Raum aus ist, wird er eingeschaltet. Nicht mit „Bildschirm folgt meinem Kopf“. Wirkt sofort; pro Spiel gespeichert.</value>
+    <value>Wo der Bildschirm steht. Raum (Standard): der schlichte Raum, klar und ruhig, mit Glaswänden, Spiegelungen und einem Licht, das Sie unten wählen. Unter freiem Himmel: ein Bildschirm auf einem Feld unter den Sternen, mit flachen Hügeln am Horizont; der Bildschirm beleuchtet den Boden vor sich. Lounge: ein Heimkino – Eichenboden mit Teppich, getäfelte Wände mit je zwei Lampen pro Seite, Deckenspots (beide vom Raumlicht beleuchtet) und Holzlamellen hinter dem Bildschirm. Kino mit Sitzplätzen: ein Kinosaal mit ansteigenden Sitzreihen um Sie herum – Samtvorhänge, schwarze Maskierung um den Bildschirm, gemusterter Teppich mit Stufenlichtern an den Gängen und Wandleuchten, die vom Raumlicht beleuchtet werden; wählen Sie unten Ihren Sitzplatz, der den Abstand zum Bildschirm bestimmt. Kerker: verwitterter Stein, vergitterte Bögen, Ketten, Bodengitter und Fackelschein. Hölle: dunkler Basalt, glühende Ofenbögen, leuchtende Inschriften und Lavaspalten. Cyberpunk-Neonkino: ansteigende Sitzreihen, Cyan- und Magenta-Licht, Akustikpaneele und Stadt-Displays. Raumschiffkino: ansteigende Sitzreihen zwischen Metallschotten, leuchtende Spanten und Sichtfenster mit Sternen und einem blauen Planeten. Luxus-Heimkino: ein Privatkino in honigfarbenem Nussbaum und rotem Damast, mit geschnitztem Bühnenrahmen, Reihen roter Ledersessel, leuchtenden Kugellampen und Sternenhimmel; das Raumlicht regelt die Lampen, und die Reihen sind 4,6, 6,5 und 8,4 m vom Bildschirm entfernt. Jede Umgebung wird wie der Raum vom Bild beleuchtet, und der Regler „Raum“ bestimmt, wie stark ihre Oberflächen reflektieren. Wenn Sie eine wählen, während der Raum aus ist, wird er eingeschaltet. Nicht mit „Bildschirm folgt meinem Kopf“. Wirkt sofort; pro Spiel gespeichert.</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
     <value>Raum (Standard)</value>
@@ -363,6 +363,9 @@
   </data>
   <data name="EnvironmentStarship" xml:space="preserve">
     <value>Raumschiffkino</value>
+  </data>
+  <data name="EnvironmentLuxury" xml:space="preserve">
+    <value>Luxus-Heimkino</value>
   </data>
   <data name="Seat" xml:space="preserve">
     <value>Sitzplatz</value>

@@ -807,10 +807,10 @@ static void TestDesktopControl()
           "v19 front seat");
     Check(!ParseDesktopSettings("VRX 19 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 4", settings), "v19 missing seat rejected");
     Check(!ParseDesktopSettings("VRX 19 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 4 3", settings), "v19 unknown seat rejected");
-    for (int environment : {5,6,7,8})
+    for (int environment : {5,6,7,8,9})
         Check(ParseDesktopSettings("VRX 19 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 " + std::to_string(environment) + " 1", settings) && settings.env == environment,
               "v19 dungeon and hell are transported live");
-    Check(!ParseDesktopSettings("VRX 19 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 9 1", settings), "v19 unknown environment rejected");
+    Check(!ParseDesktopSettings("VRX 19 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 10 1", settings), "v19 unknown environment rejected");
     Check(!ParseDesktopSettings("VRX 19 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 4 1 0", settings), "v19 trailing value rejected");
     const std::string lifePrefix="VRX 20 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 4 1 ";
     Check(ParseDesktopSettings(lifePrefix+"63 11 165 24 175 90",settings) && settings.lifeFlags==63 && settings.lifePreset==11 && settings.lifeSpecies==165 && settings.lifeCount==24 && settings.lifeGain==175 && settings.lifeDensity==90,"v20 all room life values");
@@ -2789,8 +2789,8 @@ static void TestRoom()
         for (int ch = 0; ch < 3; ch++) rest = rest && rc.bounceRgb[ch] == rc.bounceScale;
         rest = rest && rc.bounceRgb[3] == 0;
         for (size_t i = offsetof(RoomConstants, sconcePitch); i < sizeof(RoomConstants); i++) rest = rest && bytes[i] == 0;
-        Check(sizeof(RoomConstants) == 2560 && offsetof(RoomConstants, glass) == 176 && rest,
-            "RoomConstants is 2560 bytes; rows 11 and 16 and the padding of row 20 are zero with the controls at 0, the room's rows 21-31 white, its bounce and zero, "
+        Check(sizeof(RoomConstants) == 3072 && offsetof(RoomConstants, glass) == 176 && rest,
+            "RoomConstants is 3072 bytes; rows 11 and 16 and the padding of row 20 are zero with the controls at 0, the room's rows 21-31 white, its bounce and zero, "
             "and the theatre, room life and padding zero");
         Check(rc.pitchSide == room.pitchSide && rc.pitchBack == room.pitchBack && rc.transomY == room.transomY && !RoomLookOn(rc),
             "row 12 carries the frames' bays and crossbar; with the controls at 0 flags 16 and 64 are clear (the plain eye pass)");
@@ -3492,6 +3492,29 @@ static void TestRoomThemes()
     }
 }
 
+// The luxury theatre (room_luxury.h; its hall is tested by room_luxury_test): its three rows,
+// and the room that holds it, for each seat, flat and curved, small screens and large.
+static void TestRoomLuxury()
+{
+    const float distances[3] = { 4.6f, 6.5f, 8.4f };
+    for (int seat = 0; seat < 3; seat++)
+    {
+        RoomTheatre own, theatre, same;
+        Check(RoomTheatreSeat(kRoomEnvLuxury, seat, own) && std::fabs(own.distance - distances[seat]) < 1e-5f && own.rows == kRoomLuxuryRows && own.viewerRow == seat,
+            "luxury: the rows are 4.6, 6.5 and 8.4 m from the screen");
+        Check(RoomTheatreSeat(kRoomEnvTheatre, seat, theatre) && RoomTheatreSeat(seat, same) && theatre.distance == same.distance && theatre.rows == same.rows,
+            "luxury: the other theatres keep their rows");
+        for (int curved = 0; curved < 2; curved++) for (float width : { 2.0f, 3.8f, 5.7f, 9.0f })
+        {
+            RoomInputs in; in.W = width; in.H = width * 0.5625f; in.eye[2] = own.distance; in.env = kRoomEnvLuxury; in.seat = seat;
+            if (curved) Check(BuildCylinder(in.W, in.H, own.distance, 1.0f, in.cyl), "luxury: test cylinder");
+            Room room;
+            Check(BuildRoom(in, room) && room.env == kRoomEnvLuxury && room.X >= kRoomLuxuryHalfWidth - 1e-4f && room.X > 0.5f * width && room.zB > own.distance &&
+                  room.yC > in.H * 0.5f && room.yF < -0.5f * in.H, "luxury: the room holds the screen and every row");
+        }
+    }
+}
+
 static void TestRoomTheatre()
 {
     for (int environment : {kRoomEnvCyberpunk,kRoomEnvStarship})
@@ -3763,5 +3786,6 @@ int main(int argc, char** argv)
     TestRoomEnvironments();
     TestRoomThemes();
     TestRoomTheatre();
+    TestRoomLuxury();
     std::puts("PASS: room geometry, rays and light, room environments, curved screen geometry, ambilight constants, game/terminal capture selection, stationary screen/recenter/stereo calibration, tracking validity, swapchain failures, depth fallback/recovery, D3D11 resize pixels and bars, window client-area crop, capture downscale, depth GPU choice");
 }

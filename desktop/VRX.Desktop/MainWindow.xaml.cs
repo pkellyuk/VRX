@@ -436,6 +436,11 @@ public partial class MainWindow : Window
             RoomSlider.Value = Profile.NewInstallRoom;
             System.Diagnostics.Debug.WriteLine($"[Room] the room was off: turned on at {Profile.NewInstallRoom} % to show the environment");
         }
+        if (env == Profile.EnvironmentLuxury && Math.Round(LightSlider.Value) <= Profile.NewInstallRoomLight)
+        {
+            LightSlider.Value = Profile.LuxuryRoomLight;
+            System.Diagnostics.Debug.WriteLine($"[Room] the luxury theatre's lamps: turned up to {Profile.LuxuryRoomLight} %");
+        }
         SettingsChanged(sender, e);
     }
 
@@ -481,7 +486,7 @@ public partial class MainWindow : Window
             SeatRow.Visibility = Profile.HasSeats(env) ? Visibility.Visible : Visibility.Collapsed;
             SeatList.IsEnabled = !follows;
             SeatValue.Text = follows ? Loc.Get("NeedsFixedScreen") : room == 0 ? Loc.Get("NeedsRoom") :
-                Loc.Format("SeatDistance", Profile.SeatDistance(SeatList.SelectedIndex));
+                Loc.Format("SeatDistance", Profile.SeatDistance(EnvironmentList?.SelectedIndex ?? Profile.EnvironmentRoom, SeatList.SelectedIndex));
         }
         bool look = withRoom && env == Profile.EnvironmentRoom, lit = withRoom && env != Profile.EnvironmentOpenAir;
         string lookResting = withRoom ? Loc.Get("NeedsRoomEnvironment") : resting, litResting = withRoom ? Loc.Get("NotInOpenAir") : resting;
@@ -524,7 +529,7 @@ public partial class MainWindow : Window
 
     // The screen's distance the engine will use: the seat's in the theatre, else the slider's.
     private double ViewDistance() => Seated && SeatList != null
-        ? Profile.SeatDistance(SeatList.SelectedIndex)
+        ? Profile.SeatDistance(EnvironmentList?.SelectedIndex ?? Profile.EnvironmentRoom, SeatList.SelectedIndex)
         : DistanceSlider?.Value ?? 0;
 
     private void DrawPreview()
@@ -1767,7 +1772,7 @@ public partial class MainWindow : Window
             new Profile { RoomSeat = Profile.SeatCount }.Valid() || new Profile { RoomSeat = -1 }.Valid() || !new Profile { RoomEnvironment = Profile.EnvironmentTheatre }.Valid() ||
             new Profile { RoomEnvironment = Profile.EnvironmentCount }.Valid())
             throw new Exception("The theatre and its seat: the middle by default and for old profiles, last in the snapshot, the seat 0 to 2 and the environment in range");
-        foreach (int themedEnvironment in new[] { Profile.EnvironmentDungeon, Profile.EnvironmentHell, Profile.EnvironmentCyberpunk, Profile.EnvironmentStarship })
+        foreach (int themedEnvironment in new[] { Profile.EnvironmentDungeon, Profile.EnvironmentHell, Profile.EnvironmentCyberpunk, Profile.EnvironmentStarship, Profile.EnvironmentLuxury })
             if (!new Profile { RoomEnvironment = themedEnvironment }.Valid() ||
                 !new Profile { RoomEnvironment = themedEnvironment }.Control(0,0,false).TrimEnd().EndsWith($" {themedEnvironment} 1 0 0 255 12 100 40 1 100 1 0"))
                 throw new Exception("Themed rooms must be valid saved profiles and reach the engine through control snapshots");
@@ -1776,8 +1781,11 @@ public partial class MainWindow : Window
             Math.Abs(Profile.TheatreDistance(1f, Profile.SeatFront) - 2f) > 1e-4f || Profile.TheatreDistance(0f, Profile.SeatFront) != 0 ||
             Profile.TheatreDistance(5.7f, 7) != Profile.TheatreDistance(5.7f, Profile.SeatMiddle))
             throw new Exception("The seat's distance must be room.h's: 4.56, 7.49 and 11.4 m for a 5.7 m screen, 20 m at the back for 10 m, 2 m at the front for 1 m");
-        if (Profile.SeatDistance(Profile.SeatFront) != Profile.TheatreDistance(5.7f, Profile.SeatFront) || Profile.SeatDistance(Profile.SeatRear) != Profile.TheatreDistance(5.7f, Profile.SeatRear))
+        if (Profile.SeatDistance(Profile.EnvironmentTheatre, Profile.SeatFront) != Profile.TheatreDistance(5.7f, Profile.SeatFront) || Profile.SeatDistance(Profile.EnvironmentTheatre, Profile.SeatRear) != Profile.TheatreDistance(5.7f, Profile.SeatRear))
             throw new Exception("The hall's seats must be the layout for the default 5.7 m screen, whatever the screen's width");
+        if (Math.Abs(Profile.SeatDistance(Profile.EnvironmentLuxury, Profile.SeatFront) - 4.6f) > 1e-4f || Math.Abs(Profile.SeatDistance(Profile.EnvironmentLuxury, Profile.SeatMiddle) - 6.5f) > 1e-4f ||
+            Math.Abs(Profile.SeatDistance(Profile.EnvironmentLuxury, Profile.SeatRear) - 8.4f) > 1e-4f || Profile.SeatDistance(Profile.EnvironmentLuxury, 7) != Profile.SeatDistance(Profile.EnvironmentLuxury, Profile.SeatMiddle))
+            throw new Exception("The luxury theatre's seats must be room.h's: 4.6, 6.5 and 8.4 m");
         // A fresh install starts with the room set up; nothing else changes, and base
         // settings saved before the room existed keep it off.
         string freshRoot = Path.Combine(output, "newInstall-install");
@@ -1927,6 +1935,16 @@ public partial class MainWindow : Window
             if (ReadProfile().RoomEnvironment != cinemaEnvironment || SeatRow.Visibility != Visibility.Visible || !Seated || DistanceSlider.IsEnabled || !LightSlider.IsEnabled || GlassSlider.IsEnabled)
                 throw new Exception("The futuristic cinemas must have real seating, seat-based distance and adjustable lighting");
         }
+        // The luxury theatre: its own seats, and its lamps come on with it unless the light was set by hand.
+        LightSlider.Value = 0;
+        EnvironmentList.SelectedIndex = Profile.EnvironmentLuxury;
+        if (ReadProfile().RoomEnvironment != Profile.EnvironmentLuxury || SeatRow.Visibility != Visibility.Visible || !Seated || DistanceSlider.IsEnabled || !LightSlider.IsEnabled || GlassSlider.IsEnabled ||
+            DistanceValue.Text != Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(Profile.EnvironmentLuxury, SeatList.SelectedIndex)) || ReadProfile().RoomLight != Profile.LuxuryRoomLight)
+            throw new Exception("The luxury theatre must have its own seats and distance, and turn its lamps up from off");
+        EnvironmentList.SelectedIndex = Profile.EnvironmentStarship;
+        LightSlider.Value = 35;
+        EnvironmentList.SelectedIndex = Profile.EnvironmentLuxury;
+        if (ReadProfile().RoomLight != 35) throw new Exception("The luxury theatre must keep a room light set by hand");
         foreach (int themedEnvironment in new[] { Profile.EnvironmentDungeon, Profile.EnvironmentHell })
         {
             EnvironmentList.SelectedIndex = themedEnvironment;
@@ -1949,16 +1967,16 @@ public partial class MainWindow : Window
         if (SeatRow.Visibility == Visibility.Visible) throw new Exception("The seat must only show in the cinema with seats");
         EnvironmentList.SelectedIndex = Profile.EnvironmentTheatre;
         if (SeatRow.Visibility != Visibility.Visible || SeatList.SelectedIndex != Profile.SeatMiddle || DistanceSlider.IsEnabled ||
-            DistanceValue.Text != Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(Profile.SeatMiddle)) ||
+            DistanceValue.Text != Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(Profile.EnvironmentTheatre, Profile.SeatMiddle)) ||
             ReadProfile().RoomEnvironment != Profile.EnvironmentTheatre || ReadProfile().Distance != keptDistance || !LightSlider.IsEnabled || GlassSlider.IsEnabled)
             throw new Exception("The cinema with seats must show the seat, rest the Distance slider (keeping its value) and show the seat's distance");
         SeatList.SelectedIndex = Profile.SeatRear;
-        if (ReadProfile().RoomSeat != Profile.SeatRear || DistanceValue.Text != Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(Profile.SeatRear)) ||
-            SeatValue.Text != Loc.Format("SeatDistance", Profile.SeatDistance(Profile.SeatRear)))
+        if (ReadProfile().RoomSeat != Profile.SeatRear || DistanceValue.Text != Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(Profile.EnvironmentTheatre, Profile.SeatRear)) ||
+            SeatValue.Text != Loc.Format("SeatDistance", Profile.SeatDistance(Profile.EnvironmentTheatre, Profile.SeatRear)))
             throw new Exception("The back row must be saved and move the screen to its distance");
         double seatWidth = WidthSlider.Value;
         WidthSlider.Value = seatWidth > 5 ? 3 : 8;
-        bool hallKept = DistanceValue.Text == Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(Profile.SeatRear));
+        bool hallKept = DistanceValue.Text == Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(Profile.EnvironmentTheatre, Profile.SeatRear));
         WidthSlider.Value = seatWidth;
         if (!hallKept) throw new Exception("The screen's width must not move the seat: the hall stays, the screen grows or shrinks in it");
         FollowCheck.IsChecked = true;

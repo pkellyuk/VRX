@@ -335,7 +335,7 @@
     <value>Ambiente</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Onde a tela fica. Sala (padrão): a sala simples, limpa e tranquila, com paredes de vidro, reflexos e uma luz para escolher abaixo. Ao ar livre: uma tela em um campo à noite sob as estrelas, com colinas baixas no horizonte; a tela ilumina o chão à sua frente. Lounge: um home theater - piso de carvalho com tapete, paredes revestidas com duas luminárias de cada lado, spots no teto (todos acesos pela luz da sala) e ripas de madeira atrás da tela. Cinema com poltronas: uma sala de cinema com fileiras de poltronas em degraus ao seu redor - cortinas de veludo, moldura preta em volta da tela, carpete estampado com luzes de degrau nos corredores e arandelas nas paredes acesas pela luz da sala; escolha sua poltrona abaixo, o que define a distância da tela. Masmorra: pedra desgastada, arcos com grades, correntes, grelhas no chão e luz de tochas. Inferno: basalto escuro, arcos de fornalha, inscrições brilhantes e fendas de lava. Cinema neon cyberpunk: poltronas em degraus, iluminação ciano e magenta, painéis acústicos e telões da cidade. Cinema de nave estelar: poltronas em degraus entre anteparas de metal, nervuras iluminadas e janelas para estrelas e um planeta azul. Cada um é iluminado pela imagem como a sala, e o controle Sala define o quanto as superfícies refletem. Escolher um com a sala desligada liga a sala. Não funciona com “A tela segue minha cabeça”. Aplica na hora; salvo por jogo.</value>
+    <value>Onde a tela fica. Sala (padrão): a sala simples, limpa e tranquila, com paredes de vidro, reflexos e uma luz para escolher abaixo. Ao ar livre: uma tela em um campo à noite sob as estrelas, com colinas baixas no horizonte; a tela ilumina o chão à sua frente. Lounge: um home theater - piso de carvalho com tapete, paredes revestidas com duas luminárias de cada lado, spots no teto (todos acesos pela luz da sala) e ripas de madeira atrás da tela. Cinema com poltronas: uma sala de cinema com fileiras de poltronas em degraus ao seu redor - cortinas de veludo, moldura preta em volta da tela, carpete estampado com luzes de degrau nos corredores e arandelas nas paredes acesas pela luz da sala; escolha sua poltrona abaixo, o que define a distância da tela. Masmorra: pedra desgastada, arcos com grades, correntes, grelhas no chão e luz de tochas. Inferno: basalto escuro, arcos de fornalha, inscrições brilhantes e fendas de lava. Cinema neon cyberpunk: poltronas em degraus, iluminação ciano e magenta, painéis acústicos e telões da cidade. Cinema de nave estelar: poltronas em degraus entre anteparas de metal, nervuras iluminadas e janelas para estrelas e um planeta azul. Home theater de luxo: um cinema particular em nogueira cor de mel e damasco vermelho, com boca de cena entalhada, fileiras de poltronas reclináveis de couro vermelho, luminárias de globo e teto estrelado; a luz da sala regula as luminárias, e as fileiras ficam a 4,6, 6,5 e 8,4 m da tela. Cada um é iluminado pela imagem como a sala, e o controle Sala define o quanto as superfícies refletem. Escolher um com a sala desligada liga a sala. Não funciona com “A tela segue minha cabeça”. Aplica na hora; salvo por jogo.</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
     <value>Sala (padrão)</value>
@@ -363,6 +363,9 @@
   </data>
   <data name="EnvironmentStarship" xml:space="preserve">
     <value>Cinema de nave estelar</value>
+  </data>
+  <data name="EnvironmentLuxury" xml:space="preserve">
+    <value>Home theater de luxo</value>
   </data>
   <data name="Seat" xml:space="preserve">
     <value>Poltrona</value>

@@ -142,9 +142,9 @@ static const float kRoomReflFootMax = 0.1f;     // the reflected screen's soft e
 // in the eye pass (RoomEnvSurface), all box-filtered over each pixel's footprint like the
 // finish. The room's Glass and Reflections belong to the room alone; the open air has no
 // room light either.
-static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvCount = 9;
-static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship" };
-inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || environment==kRoomEnvCyberpunk || environment==kRoomEnvStarship; }
+static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvLuxury = 9, kRoomEnvCount = 10;
+static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship", "luxury" };
+inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || environment==kRoomEnvCyberpunk || environment==kRoomEnvStarship || environment==kRoomEnvLuxury; }
 // Each face's colour by environment (front, left, right, floor, ceiling, back), linear.
 static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
     { { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 } },
@@ -165,6 +165,9 @@ static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
     { { .16f,.17f,.30f }, { .22f,.25f,.40f }, { .22f,.25f,.40f }, { .16f,.19f,.27f }, { .14f,.17f,.26f }, { .22f,.25f,.40f } },
     // starship: cool brushed alloy bulkheads, dark technical flooring
     { { .35f,.43f,.51f }, { .56f,.65f,.73f }, { .56f,.65f,.73f }, { .20f,.26f,.33f }, { .42f,.49f,.58f }, { .56f,.65f,.73f } },
+    // luxury: walnut and damask under a blue vault. Only what shows until its hall is built
+    // (room_luxury.h) and what the lightmap makes of it: the hall carries its own light.
+    { { .30f,.12f,.07f }, { .42f,.13f,.08f }, { .42f,.13f,.08f }, { .14f,.09f,.06f }, { .14f,.18f,.32f }, { .42f,.13f,.08f } },
 };
 // THE THEATRE (xenvironments-cinema, XENV.md "Cinema with seats"): the cinema's walls round
 // tiered rows of seats, and you in one of them. Your seat - front, middle or rear - sets the
@@ -230,6 +233,13 @@ static const float kRoomNosingW = 0.04f;        // the aisles' step lights: a st
 // for light that hardly differs across a seat 4.5 m or more from the screen.)
 static const int kRoomCoarseX = 1, kRoomCoarseY = 1, kRoomCoarse = kRoomCoarseX * kRoomCoarseY;
 static const int kRoomSeatWords = 16, kRoomSeatBits = 32 * kRoomSeatWords;    // the GPU's per-tile seat mask (StandsCullH)
+// The luxury theatre (room_luxury.h, XLUXURY.md): three rows of recliners, farther apart than
+// the cinema's seats, at these distances from the screen; its hall's least half width.
+static const int kRoomLuxuryRows = 3;
+static const float kRoomLuxuryFront = 4.6f, kRoomLuxuryPitch = 1.9f, kRoomLuxuryRiser = 0.38f;
+static const float kRoomLuxurySlope = 0.28f, kRoomLuxuryRiserMore = 0.34f;   // the steepest view down to the picture's foot its riser clears; how much higher it may be
+static const float kRoomLuxuryHalfWidth = 4.6f, kRoomLuxuryBeside = 1.75f, kRoomLuxuryBehind = 1.75f;
+static const float kRoomLuxuryBlock = 2.05f;    // its seats' centres lie within this much of the middle
 static const float kRoomBlockBelow = 1.0f;      // the rows' blocks reach this far below the floor (never seen)
 
 // The stands for a screen W wide and a seat: the rows' count and pitch, the first row's
@@ -264,6 +274,19 @@ inline bool RoomTheatreLayout(float W, int seat, RoomTheatre& t)
 inline bool RoomTheatreSeat(int seat, RoomTheatre& t)
 {
     return RoomTheatreLayout(kRoomHallWidth, seat, t);
+}
+
+// The same for an environment: the luxury theatre has its own rows, the others the hall's.
+inline bool RoomTheatreSeat(int env, int seat, RoomTheatre& t)
+{
+    if (env != kRoomEnvLuxury) return RoomTheatreSeat(seat, t);
+    t = RoomTheatre();
+    t.rows = kRoomLuxuryRows;
+    t.pitch = kRoomLuxuryPitch;
+    t.front = kRoomLuxuryFront;
+    t.viewerRow = seat == kRoomSeatFront ? 0 : (seat == kRoomSeatRear ? kRoomLuxuryRows - 1 : kRoomLuxuryRows / 2);
+    t.distance = t.front + (float)t.viewerRow * t.pitch;
+    return true;
 }
 // Cinema: the walls' velvet hangs in folds, the front's curtains in tighter ones (a cosine of
 // the brightness, box-filtered: RoomFolds); black masking round the screen; amber step lights
@@ -454,22 +477,43 @@ inline bool BuildRoom(const RoomInputs& in, Room& out)
         // viewer's row runs through the head (the screen's distance comes from the same
         // layout, but the rows follow the head wherever it is); the floor in front of the
         // first row, the ceiling, the back wall and the side walls make room for them.
-        if (!RoomTheatreSeat(in.seat, theatre)) return false;
+        if (!RoomTheatreSeat(r.env, in.seat, theatre)) return false;
+        const bool luxury = r.env == kRoomEnvLuxury;
         r.standsRows = theatre.rows;
         r.viewerRow = theatre.viewerRow;
         r.standsPitch = theatre.pitch;
         r.standsZ0 = ez - (float)theatre.viewerRow * theatre.pitch;
-        r.standsRiser = kRoomRiser;
-        r.standsT0 = ey - kRoomSeatedEye - (float)theatre.viewerRow * kRoomRiser;
+        r.standsRiser = luxury ? kRoomLuxuryRiser : kRoomRiser;
+        if (luxury)
+        {
+            // A tall picture's foot is seen over the recliners in front: steeper rows for it
+            // (a little sooner from the back, which looks over two rows).
+            const float sag = in.cyl.curved ? in.cyl.radius * (1.0f - std::cos(in.cyl.halfWrap)) : 0.0f;
+            const float slope = 0.5f * H / std::fmax(theatre.distance - sag, 1.0f);
+            r.standsRiser += std::fmin(std::fmax(1.75f * (slope - kRoomLuxurySlope + (theatre.viewerRow > 1 ? 0.05f : 0.0f)), 0.0f), kRoomLuxuryRiserMore);
+        }
+        r.standsT0 = ey - kRoomSeatedEye - (float)theatre.viewerRow * r.standsRiser;
         r.X = std::fmax(r.X, kRoomStandsWidth * std::fmax(W, kRoomHallWidth) + kRoomAisle);
         r.yF = std::fmin(r.yF, r.standsT0 - kRoomStageDrop);
-        const float rearTread = r.standsT0 + (float)(theatre.rows - 1) * kRoomRiser;
+        const float rearTread = r.standsT0 + (float)(theatre.rows - 1) * r.standsRiser;
         r.yC = std::fmax(r.yC, rearTread + kRoomHeadroom);
         r.zB = std::fmax(r.zB, r.standsZ0 + ((float)theatre.rows - 0.5f) * theatre.pitch + kRoomRearWalk);
         r.seatX0 = ex;
         r.seatBlock = r.X - kRoomAisle - 0.5f * kRoomSeatPitch;
         r.seatJMin = (int)std::ceil((-r.seatBlock - r.seatX0) / kRoomSeatPitch);
         r.seatCols = std::max((int)std::floor((r.seatBlock - r.seatX0) / kRoomSeatPitch) - r.seatJMin + 1, 0);
+        if (luxury)
+        {
+            // The hall room_luxury.h builds: its walls, its vault's crown, and the block its
+            // recliners fill (the room's creatures keep clear of it).
+            r.X = std::fmax(std::fmax(0.5f * W + kRoomLuxuryBeside, kRoomLuxuryHalfWidth), std::fabs(ex) + 0.5f * W + 0.8f);
+            r.yF = std::fmin(std::fmin(-0.5f * H - 0.36f, r.standsT0 - 0.19f), ey - 0.8f);
+            r.yC = std::fmax(0.5f * H + 2.05f, rearTread + 3.6f);
+            r.zB = r.standsZ0 + (float)(theatre.rows - 1) * theatre.pitch + kRoomLuxuryBehind;
+            r.seatBlock = kRoomLuxuryBlock;
+            r.seatJMin = -(int)std::floor(kRoomLuxuryBlock / kRoomSeatPitch);
+            r.seatCols = 1 - 2 * r.seatJMin;
+        }
         // The GPU marks a tile's seats in kRoomSeatBits bits: a wider block keeps its middle.
         while (r.seatCols * theatre.rows > kRoomSeatBits && r.seatCols > 1) { r.seatCols -= 2; r.seatJMin += 1; }
     }
@@ -2443,7 +2487,8 @@ inline bool RoomEnvSurface(const RoomConstants& rc, int face, float u, float v, 
     if (!o || !d || !Dx || !Dy || !L) return false;
     if (face < 0 || face >= kRoomFaces) return false;
     const int env = (int)rc.env;
-    if (env == kRoomEnvRoom || env >= kRoomEnvCount) return true;
+    // (The luxury hall is a mesh, room_luxury.h; until it is built its room is plain.)
+    if (env == kRoomEnvRoom || env == kRoomEnvLuxury || env >= kRoomEnvCount) return true;
     if (env == kRoomEnvOpenAir)
     {
         if (!light) return false;
@@ -3559,6 +3604,7 @@ inline std::string RoomHlslDefines()
     defUint("ROOM_ENV_HELL", (uint32_t)kRoomEnvHell);
     defUint("ROOM_ENV_CYBERPUNK", (uint32_t)kRoomEnvCyberpunk);
     defUint("ROOM_ENV_STARSHIP", (uint32_t)kRoomEnvStarship);
+    defUint("ROOM_ENV_LUXURY", (uint32_t)kRoomEnvLuxury);
     defUint("ROOM_ENV_COUNT", (uint32_t)kRoomEnvCount);
     def("ROOM_LIGHT_MAX", RoomHlslFloat(kRoomLightMax));
     def("ROOM_MAX_ALBEDO", RoomHlslFloat(kRoomMaxAlbedo));

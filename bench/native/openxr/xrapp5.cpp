@@ -170,6 +170,7 @@ using Microsoft::WRL::ComPtr;
 #include "screen_curve.h"
 #include "room.h"
 #include "room_life.h"
+#include "room_luxury_gpu.h"
 #include "room_life_shader.h"
 #include "floating_panel_shader.h"
 
@@ -629,6 +630,16 @@ struct App
     StandsTarget standsMain, standsTest, standsBench;    // its id buffers: the frame loop's, the self-test's, the benchmark's
     ComPtr<ID3D12Resource> standsMeshUp[3];              // its meshes (UploadStandsMesh): the frame loop's, the self-test's, the benchmark's
     void* standsMeshMapped[3] = {};
+    // The luxury theatre (room_luxury_gpu.h, XLUXURY.md): its hall is built on the loader's
+    // thread, which also makes the renderer and the eye pass before the first one.
+    ComPtr<ID3D12PipelineState> curveRoomLuxuryPso;
+    LuxuryRenderer luxury;
+    LuxuryLoader luxuryLoader;
+    lux::Hall luxuryWanted;
+    std::shared_ptr<LuxuryScene> luxuryScene;
+    double luxurySince = 0;                              // when the scene was first shown: the lights come up
+    bool luxuryFailed = false;                           // no video memory for its targets: the plain room stays
+    std::vector<std::pair<UINT64, std::shared_ptr<void>>> luxuryRetired;    // what the GPU may still read, by fence value
     ComPtr<ID3D12Resource> roomLut;                      // float[256]: the sRGB decode
     ComPtr<ID3D12Resource> roomEmitters;                 // float4[6 * kRoomMaxEmitters]
     ComPtr<ID3D12Resource> roomLight;                    // RGBA16F, 6 faces x kRoomLightmap^2
@@ -788,7 +799,9 @@ static const UINT DESC_STANDS_TEST = SRC_RING + 56;     //   the self-test's,
 static const UINT DESC_STANDS_BENCH = SRC_RING + 57;    //   and the benchmark's
 static const UINT DESC_EMPTY_PANELS = SRC_RING + 58;
 static const UINT DESC_PANELS = SRC_RING + 59;
-static const UINT DESC_COUNT = SRC_RING + 60;
+static const UINT DESC_LUXURY_MAIN = SRC_RING + 60;      // 2 each: the luxury theatre's hall and its distances (LuxuryRenderer) - the frame loop's,
+static const UINT DESC_LUXURY_TEST = SRC_RING + 62;      //   and the self-test's
+static const UINT DESC_COUNT = SRC_RING + 64;
 static const int WORLD_W = 8;                            // the world colour layer: one colour needs few pixels
 static const int TEST_EYE_W = 256, TEST_EYE_H = 192;     // self-test eye buffers
 
@@ -1020,7 +1033,7 @@ static bool ParseArgs(int argc, char** argv, Options* opt)
                 if (!_stricmp(name, kRoomEnvNames[k])) env = k;
             if (!_stricmp(name, "openair") || !_stricmp(name, "open-air")) env = kRoomEnvOpenAir;
             if (env < 0 && name[0] >= '0' && name[0] <= '9' && name[1] == 0) env = name[0] - '0';
-            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk or starship (or 0-8): %s", a); return false; }
+            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk, starship or luxury (or 0-9): %s", a); return false; }
             opt->roomEnv = env;
             continue;
         }
@@ -1229,6 +1242,12 @@ static bool InitXrInstance(App& app)
     XrSystemGetInfo sgi{ XR_TYPE_SYSTEM_GET_INFO };
     sgi.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
     r = xrGetSystem_(app.instance, &sgi, &app.systemId);
+    if (r == XR_ERROR_FORM_FACTOR_UNAVAILABLE && app.opt.selfTestOnly)
+    {
+        // The self-test needs no VR session: InitD3D picks the GPU (a zero LUID).
+        Log("InitXrInstance: exit ok, no headset connected - going on for the self-test alone");
+        return true;
+    }
     if (XR_FAILED(r)) { Log("InitXrInstance: FAIL xrGetSystem %s (headset connected?)", XRStr(r)); return false; }
 
     XrGraphicsRequirementsD3D12KHR reqs{ XR_TYPE_GRAPHICS_REQUIREMENTS_D3D12_KHR };
@@ -2896,7 +2915,7 @@ cbuffer RoomC : register(ROOM_REGISTER)
     float invH; float inv2X; float invSide; float invFloorZ;
     float inv2sMax; float invGlowW; float invGlowH; float tanA;
     float wingS; float scrTanWrap; float scrBoxX; float scrBoxY;
-    float scrBoxZ; float rpad6; float rpad7; float rpad8;
+    float scrBoxZ; float luxuryScaleX; float luxuryScaleY; float rpad8;   // the part of the luxury hall's texture that is drawn
     float4 roomTint[6];
     float4 bounceRgb;
     float sconcePitch; float sconceZ0; float sconceY; float sconceHalfW;
@@ -4522,6 +4541,70 @@ float3 LookColour(int kind, float2 uv, float2 guv, uint e, float3 o, float3 d, f
 /*VRX_PANELS*/
 #endif
 
+#if ROOM_LUXURY
+// The luxury theatre: its hall as LuxuryRenderer drew it, with a hole (alpha 0) where the screen
+// shows, and the picture behind the hole. room_luxury.h has the room; nothing here traces it.
+Texture2DArray<float4> hallPic : register(t5);
+Texture2DArray<float> hallDistance : register(t7);
+
+bool LuxuryScreenH(float3 o, float3 d, out float2 uv)
+{
+    if (R > 0.0) return RoomScreenH(o, d, 1.0 / d, uv);
+    uv = float2(0, 0);
+    float t = d.z != 0.0 ? -o.z / d.z : -1.0;
+    float2 h = o.xy + t * d.xy;
+    if (t <= 0.0 || abs(h.x) > 0.5 * screenW || abs(h.y) > 0.5 * screenH) return false;
+    uv = float2(h.x / screenW + 0.5, 0.5 - h.y / screenH);
+    return true;
+}
+
+[numthreads(8, 8, 1)]
+void main(uint3 id : SV_DispatchThreadID)
+{
+    uint e = id.z;
+    if (id.x >= EW || id.y >= EH) return;
+    float w, h, n;
+    hallPic.GetDimensions(w, h, n);
+    float2 used = float2(luxuryScaleX, luxuryScaleY), half1 = 0.5 / float2(w, h);
+    float2 at = min(((float2)id.xy + 0.5) / float2(EW, EH) * used, used - half1);
+    float4 hall = hallPic.SampleLevel(samp, float3(at, (float)e), 0);
+    float3 o, d;
+    float2 uv = float2(0, 0);
+    float3 col = Enc(hall.rgb);
+    if (hall.a < 0.999)
+    {
+        float2 sum = float2(0, 0);
+        float hits = 0.0;
+        [unroll] for (int s = 0; s < 4; s++)
+        {
+            float2 q;
+            Ray(e, (float)id.x + 0.5 + SUB[s].x, (float)id.y + 0.5 + SUB[s].y, o, d);
+            if (LuxuryScreenH(o, d, q)) { sum += q; hits += 1.0; }
+        }
+        if (hits > 0.0)
+        {
+            uv = sum / hits;
+            float3 pic = picture.SampleLevel(samp, float3(uv, (float)e), 0).rgb;
+            // All hole: the picture's own values, exactly.
+            col = hall.a < 0.001 && hits == 4.0 ? pic : Enc(hall.rgb + (1.0 - hall.a) * 0.25 * hits * Dec(pic));
+        }
+    }
+    if ((lifeFlags & 190) != 0)
+    {
+        float3 Dx, Dy;
+        RayDiffH(e, Dx, Dy);
+        Ray(e, (float)id.x + 0.5, (float)id.y + 0.5, o, d);
+        // (The distance is along the view: d reaches one metre of it.)
+        float t = hallDistance.Load(int4(int2(at * float2(w, h)), (int)e, 0));
+        bool screen = hall.a < 0.5;
+        float companionDepth;
+        col = LifeCompose(col, screen ? 0 : ROOM_KIND_STANDS + 2, screen ? uv : float2(t, 0), float2(-1, -1), e, o, d, Dx, Dy, companionDepth);
+        if (vrexPanelCount > 0)
+            col = ComposePanels(col, o, normalize(d), Dx / length(d), Dy / length(d), companionDepth);
+    }
+    outEye[uint3(id.x, id.y, e)] = float4(col, 0);
+}
+#else
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
 {
@@ -4623,6 +4706,7 @@ void main(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_G
 #endif
     outEye[uint3(id.x, id.y, e)] = float4(col, 0);
 }
+#endif
 )HLSL";
 
 struct UnpackConstants                  // must match cbuffer C in kUnpackHlsl
@@ -5125,16 +5209,21 @@ static bool MakeCurveRootSig(App& app, ComPtr<ID3D12RootSignature>& out, bool ro
     // The room's emitters (t4, a root SRV): the theatre's stands read its coarse patches and room light.
     params[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
     params[3].Descriptor.ShaderRegister = 4;
-    // The stands' id buffer (t5, RecordStandsRaster): a table of one.
-    D3D12_DESCRIPTOR_RANGE standsRange{};
+    // The stands' id buffer (t5, RecordStandsRaster), or the luxury theatre's hall (t5) and
+    // its distances (t7): only its own eye pass reads the second.
+    D3D12_DESCRIPTOR_RANGE hallRange[2]{};
+    D3D12_DESCRIPTOR_RANGE& standsRange = hallRange[0];
     standsRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
     standsRange.NumDescriptors = 1; standsRange.BaseShaderRegister = 5;
+    hallRange[1] = standsRange;
+    hallRange[1].BaseShaderRegister = 7; hallRange[1].OffsetInDescriptorsFromTableStart = 1;
     params[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-    params[4].DescriptorTable.NumDescriptorRanges = 1;
-    params[4].DescriptorTable.pDescriptorRanges = &standsRange;
+    params[4].DescriptorTable.NumDescriptorRanges = 2;
+    params[4].DescriptorTable.pDescriptorRanges = hallRange;
     D3D12_DESCRIPTOR_RANGE panelRange = standsRange;
     panelRange.BaseShaderRegister = 6;
     params[5] = params[4];
+    params[5].DescriptorTable.NumDescriptorRanges = 1;
     params[5].DescriptorTable.pDescriptorRanges = &panelRange;
 
     D3D12_STATIC_SAMPLER_DESC ss{};
@@ -5270,7 +5359,7 @@ static std::string AmbiRingShaderText()
 // the shader-cache pre-warm, so that both compile exactly the same text.
 struct RoomShaderTexts
 {
-    std::string eye, eyeLook, eyeStands, light, emit, mirror;
+    std::string eye, eyeLook, eyeStands, eyeLuxury, light, emit, mirror;
     size_t defineCount = 0, defineBytes = 0;
 };
 
@@ -5301,6 +5390,7 @@ static bool BuildRoomShaderTexts(RoomShaderTexts& out)
     out.eye = std::string("#define ROOM_LOOK 0\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeLook = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n") + eyeHead + eyeBody;
     out.eyeStands = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 1\n") + eyeHead + eyeBody;
+    out.eyeLuxury = std::string("#define ROOM_LOOK 1\n#define ROOM_STANDS 0\n#define ROOM_LUXURY 1\n") + eyeHead + eyeBody;
     out.light = std::string("#define ROOM_REGISTER b0\n") + roomDefines + kRoomCbufferHlsl + kRoomGeomHlsl + kRoomHlsl;
     out.emit = std::string("#define ROOM_EMIT 1\n") + out.light;
     out.mirror = std::string("#define ROOM_MIRROR 1\n") + out.light;
@@ -5314,6 +5404,7 @@ struct ShaderJob
 {
     std::string name;
     std::string text;
+    const char* target = nullptr;       // null: a compute shader
 };
 
 static bool EngineShaderJobs(std::vector<ShaderJob>& out)
@@ -5333,6 +5424,8 @@ static bool EngineShaderJobs(std::vector<ShaderJob>& out)
     out.push_back({ "curve-room.hlsl", room.eye });
     out.push_back({ "curve-room-look.hlsl", room.eyeLook });
     out.push_back({ "curve-room-stands.hlsl", room.eyeStands });
+    out.push_back({ "curve-room-luxury.hlsl", room.eyeLuxury });
+    for (const LuxuryShader& s : LuxuryShaders()) out.push_back({ s.name, s.text, s.target });
     out.push_back({ "room-light.hlsl", room.light });
     out.push_back({ "room-emit.hlsl", room.emit });
     out.push_back({ "room-mirror.hlsl", room.mirror });
@@ -5627,7 +5720,7 @@ static bool WarmShaderCache(const std::wstring& folder)
         threads.emplace_back([&jobs, &blobs, &ok, i]()
         {
             g_threadName = "warm";
-            ok[i] = CompileCs(jobs[i].name.c_str(), jobs[i].text.c_str(), blobs[i]) ? 1 : 0;
+            ok[i] = CompileCs(jobs[i].name.c_str(), jobs[i].text.c_str(), blobs[i], jobs[i].target) ? 1 : 0;
         });
     }
     for (auto& t : threads) t.join();
@@ -6012,7 +6105,9 @@ static bool RecordRoomLight(App& app, UINT srcDescIndex, D3D12_GPU_VIRTUAL_ADDRE
 // controls' code, even when it is not run, would slow. Null if they are not built.
 static ID3D12PipelineState* RoomEyePso(const App& app, const RoomConstants& rc)
 {
-    if (rc.standsRows > 0) return app.curveRoomStandsPso.Get();
+    // (The luxury theatre's hall is a mesh, not stands: this is its room until the hall is
+    // built, UpdateLuxury.)
+    if (rc.standsRows > 0 && rc.env != (uint32_t)kRoomEnvLuxury) return app.curveRoomStandsPso.Get();
     return RoomLookOn(rc) ? app.curveRoomLookPso.Get() : app.curveRoomPso.Get();
 }
 
@@ -6247,6 +6342,79 @@ static UINT UploadStandsMesh(App& app, const Room& r, int slot)
     memcpy(app.standsMeshMapped[slot], mesh.data(), mesh.size() * sizeof(RoomStandsVertex));
     Log("UploadStandsMesh: %zu vertices (%zu triangles) into upload %d", mesh.size(), mesh.size() / 3, slot);
     return (UINT)mesh.size();
+}
+
+// ------------------------------------------------------------- the luxury theatre
+// room_luxury_gpu.h in the engine (XLUXURY.md). Everything slow happens on the loader's thread.
+static void LuxuryLogLine(const std::string& line) { Log("%s", line.c_str()); }
+
+// The renderer's shaders and pipelines, and the eye pass that puts the picture in the hall.
+static bool InitLuxury(App& app)
+{
+    g_threadName = "luxury";
+    if (app.curveRoomLuxuryPso && app.luxury.Ready()) return true;
+    Log("InitLuxury: enter");
+    RoomShaderTexts text;
+    ComPtr<ID3DBlob> cs;
+    if (!BuildRoomShaderTexts(text) || !CompileCs("curve-room-luxury.hlsl", text.eyeLuxury.c_str(), cs)) { Log("InitLuxury: FAIL the eye pass"); return false; }
+    D3D12_COMPUTE_PIPELINE_STATE_DESC pd{};
+    pd.pRootSignature = app.curveRoomRootSig.Get();
+    pd.CS = { cs->GetBufferPointer(), cs->GetBufferSize() };
+    ComPtr<ID3D12PipelineState> pso;
+    if (FAILED(app.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pso)))) { Log("InitLuxury: FAIL the eye pass's pipeline"); return false; }
+    const LuxuryCompile compile = [](const char* name, const std::string& source, ComPtr<ID3DBlob>& out, const char* target) { return CompileCs(name, source.c_str(), out, target); };
+    if (!app.luxury.Init(app.device.Get(), compile, LuxuryLogLine)) return false;
+    app.curveRoomLuxuryPso = pso;
+    Log("InitLuxury: exit ok");
+    return true;
+}
+
+static void MakeLuxurySrvs(App& app, LuxuryRenderer& r, UINT index)
+{
+    D3D12_SHADER_RESOURCE_VIEW_DESC v{};
+    v.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    v.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+    v.Texture2DArray.MipLevels = 1; v.Texture2DArray.ArraySize = VIEWS;
+    v.Format = kLuxuryColour;
+    app.device->CreateShaderResourceView(r.colour.Get(), &v, CpuDesc(app, index));
+    v.Format = kLuxuryDistance;
+    app.device->CreateShaderResourceView(r.distance.Get(), &v, CpuDesc(app, index + 1));
+}
+
+// Lets go of a scene once the frames that drew it are done.
+static void RetireLuxury(App& app)
+{
+    if (app.luxuryScene) app.luxuryRetired.push_back({ app.fenceVal, app.luxuryScene });
+    app.luxuryScene = nullptr;
+}
+
+// Once a frame: asks for the hall this room and screen need, and takes it when it is built.
+// `wanted` false (another environment, or no room): lets everything go.
+static void UpdateLuxury(App& app, bool wanted, const Room& room, float width, float height, const Cylinder& cyl, double now)
+{
+    const UINT64 done = app.fence->GetCompletedValue();
+    auto& old = app.luxuryRetired;
+    old.erase(std::remove_if(old.begin(), old.end(), [done](const auto& r) { return r.first <= done; }), old.end());
+    lux::Hall hall;
+    if (!wanted || !lux::MakeHall(room, width, height, cyl, hall))
+    {
+        if (app.luxuryWanted.valid) { Log("UpdateLuxury: the hall is let go"); app.luxuryLoader.Forget(); }
+        app.luxuryWanted = lux::Hall();
+        RetireLuxury(app);
+        return;
+    }
+    if (!app.luxuryWanted.valid || !SameHall(app.luxuryWanted, hall))
+    {
+        app.luxuryWanted = hall;
+        RetireLuxury(app);
+        app.luxuryLoader.Request(app.device.Get(), hall, LuxuryLogLine, [&app]() { return InitLuxury(app); });
+    }
+    if (std::shared_ptr<LuxuryScene> scene = app.luxuryLoader.Take())
+    {
+        if (!SameHall(scene->hall, hall)) return;
+        app.luxuryScene = scene;
+        app.luxurySince = now;
+    }
 }
 
 // Ray-cast the curved screen into `eyes` (UAV at rest) from `picture` (the warp's
@@ -8792,6 +8960,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
     // tiles, glass, the reflections and the mirror picture). Then {flat, curved} x {cinema,
     // open air, lounge} (XENV.md), each with the room light at 50% (which the open air has
     // not), in two dispatches that between them see each environment's details.
+    // (The luxury theatre is a mesh: SelfTestLuxury.)
     for (int ci = 0; ci < 22; ci++)
     {
         const int envIdx = ci >= 18 ? kRoomEnvCyberpunk+(ci-18)/2 : (ci >= 14 ? (ci < 16 ? kRoomEnvDungeon : kRoomEnvHell) : (ci >= 12 ? kRoomEnvTheatre : (ci >= 6 ? (ci - 6) % 3 + 1 : kRoomEnvRoom)));
@@ -8803,7 +8972,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         else snprintf(name, sizeof(name), "%s%s", curvedCase ? "curved" : "flat", lightCase ? "-light" : (lookCase ? "-look" : ""));
         // The theatre's viewer sits in the middle seat, at its distance from the screen.
         RoomTheatre seatLayout;
-        const float caseDistance = theatreCase && RoomTheatreSeat(kRoomSeatMiddle, seatLayout) ? seatLayout.distance : ScreenAnchor::distance;
+        const float caseDistance = theatreCase && RoomTheatreSeat(envIdx, kRoomSeatMiddle, seatLayout) ? seatLayout.distance : ScreenAnchor::distance;
         Cylinder cyl;
         if (curvedCase && (!BuildCylinder(width, height, caseDistance, 1.0f, cyl) || !cyl.curved)) { Log("SelfTestRoom[%s]: FAIL cylinder", name); return false; }
         RoomInputs in;
@@ -9055,7 +9224,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                     { { 0, -15, 85, -10 }, { 180, 45, -85, -40 } },
                     { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
                     { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } } };
-                static_assert(std::size(kEnvViews)==kRoomEnvCount-1,"Every environment needs explicit render-test viewpoints");
+                static_assert(std::size(kEnvViews)==kRoomEnvCount-2 && kRoomEnvLuxury==kRoomEnvCount-1,"Every environment but the luxury theatre needs explicit render-test viewpoints");
                 const float* v = kEnvViews[envIdx - 1][di];
                 eyes[0] = XrPosef{ YawPitch(v[0], v[1]), { 0, 1.55f, 0 } };
                 eyes[1] = XrPosef{ YawPitch(v[2], v[3]), { 0.064f, 1.55f, 0 } };
@@ -9305,6 +9474,145 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
     return ok;
 }
 
+// The luxury theatre through the engine's own passes: its hall built as the loader builds it,
+// drawn, and composed with the warped picture by its eye pass. Where the screen shows, every
+// pixel is the picture's own (the CPU's rays and sampler); where the hall hides it, never; and
+// the raster's distances are the rays' through the same mesh. (room_luxury_test.cpp tests the
+// hall itself, for every seat and shape of screen.)
+static bool SelfTestLuxury(App& app)
+{
+    Log("SelfTestLuxury: enter");
+    std::vector<std::vector<unsigned char>> pictures;
+    if (!InitLuxury(app) || !ReadbackRgba(app, app.testTarget.colorOut.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, pictures) || pictures.size() != VIEWS)
+    { Log("SelfTestLuxury: FAIL its passes or the pictures"); return false; }
+    g_threadName = "main";
+    LuxuryRenderer test;
+    const LuxuryCompile compile = [](const char* name, const std::string& source, ComPtr<ID3DBlob>& out, const char* target) { return CompileCs(name, source.c_str(), out, target); };
+    if (!test.Init(app.device.Get(), compile, LuxuryLogLine) || !test.EnsureTargets(TEST_EYE_W, TEST_EYE_H, LuxuryLogLine)) return false;
+    MakeLuxurySrvs(app, test, DESC_LUXURY_TEST);
+    std::shared_ptr<LuxuryScene> scene, shared;
+    bool ok = true;
+    for (int curved = 0; curved < 2; curved++)
+    {
+        const char* name = curved ? "curved" : "flat";
+        const float width = 3.8f, height = width * (float)H / (float)W;
+        RoomTheatre seat;
+        RoomTheatreSeat(kRoomEnvLuxury, kRoomSeatMiddle, seat);
+        RoomInputs in;
+        in.W = width; in.H = height; in.eye[2] = seat.distance; in.env = kRoomEnvLuxury;
+        if (curved && !BuildCylinder(width, height, seat.distance, 1.0f, in.cyl)) { Log("SelfTestLuxury[%s]: FAIL cylinder", name); return false; }
+        Room room;
+        lux::Hall hall;
+        lux::Mesh mesh;
+        lux::Bvh bvh;
+        if (!BuildRoom(in, room) || !lux::MakeHall(room, width, height, in.cyl, hall)) { Log("SelfTestLuxury[%s]: FAIL the hall", name); return false; }
+        scene = BuildLuxuryScene(app.device.Get(), hall, 8, shared.get(), nullptr, LuxuryLogLine, &mesh, &bvh);
+        if (!scene) return false;
+        shared = scene;
+        const float margin = kAmbiMargin * width;
+        RoomEmitterLayout layout = RoomLayout(width, height, app.ambiW, app.ambiH);
+        if (layout.count() == 0) { Log("SelfTestLuxury[%s]: SKIPPED - no emitter layout fits a %dx%d glow", name, app.ambiW, app.ambiH); continue; }
+        layout.coarse = kRoomCoarse;
+        std::vector<RoomEmitter> em;
+        if (!BuildRoomEmitters(room, in.cyl, width, height, 0.5f * width + margin, 0.5f * height + margin, layout, em)) { Log("SelfTestLuxury[%s]: FAIL emitters", name); return false; }
+        RoomView view;
+        view.W = width; view.H = height; view.glowOn = true; view.dither = true; view.cyl = in.cyl;
+        view.glowHalfW = 0.5f * width + margin; view.glowHalfH = 0.5f * height + margin;
+        RoomLook look;
+        look.env = kRoomEnvLuxury; look.light = 60; look.lightRgb = kRoomLightDefault;
+        const RoomShading shading = MakeRoomShading(room, 60, 0, width * height, look);
+        RoomConstants rc = MakeRoomConstants(room, shading, layout, view, W, H, 1.0f);
+        rc.rpad6 = rc.rpad7 = 1.0f;
+        if (RoomEyePso(app, rc) != app.curveRoomLookPso.Get()) { Log("SelfTestLuxury[%s]: FAIL the plain room's eye pass is not the look's", name); return false; }
+        memcpy(app.roomCbMapped + (size_t)RING * sizeof(RoomConstants), &rc, sizeof(rc));
+        const D3D12_GPU_VIRTUAL_ADDRESS cb = app.roomCbUp->GetGPUVirtualAddress() + (UINT64)RING * sizeof(RoomConstants);
+        memcpy(app.roomGeomMapped[RING], em.data(), em.size() * sizeof(RoomEmitter));
+        const XrPosef screenPose{ { 0, 0, 0, 1 }, { 0, 0, 0 } };
+        XrPosef eyes[VIEWS] = { { { 0, 0, 0, 1 }, { -0.032f, 0, seat.distance } }, { YawPitch(24, -6), { 0.45f, 0.10f, seat.distance - 0.6f } } };
+        const float a = 42.0f / 57.2958f, b = std::atan(std::tan(a) * TEST_EYE_H / TEST_EYE_W);
+        XrFovf fov[VIEWS] = { { -a, a, b, -b }, { -a, a, b, -b } };
+        const CurveConstants cc = MakeCurveConstants(in.cyl, screenPose, eyes, fov, TEST_EYE_W, TEST_EYE_H, false, 2.0f * view.glowHalfW, 2.0f * view.glowHalfH, 0, true);
+        // (MakeCurveConstants leaves a flat screen's size out; the shader takes it from here.)
+        CurveConstants shown = cc;
+        shown.halfWidth = 0.5f * width; shown.halfHeight = 0.5f * height;
+        LuxuryFrame f;
+        for (int e = 0; e < VIEWS; e++) { LuxuryProjection(shown, e, f.m[e]); for (int k = 0; k < 3; k++) f.eye[e][k] = shown.eye[e].origin[k]; }
+        f.w = TEST_EYE_W; f.h = TEST_EYE_H;
+        LuxuryLight(f, 60, 60, kRoomLightDefault, shading.world);
+        f.glow = true; f.glowHalfW = view.glowHalfW; f.glowHalfH = view.glowHalfH; f.glowTexture = app.ambiTex.Get();
+        f.gridX = (UINT)layout.gridX; f.gridY = (UINT)layout.gridY; f.emitters = (UINT)layout.lampIndex(); f.emitterBuffer = app.roomEmitters.Get();
+        WaitFence(app, app.fenceVal);
+        app.cmdAlloc[0]->Reset();
+        app.cmdList->Reset(app.cmdAlloc[0].Get(), nullptr);
+        Transition(app.cmdList.Get(), app.testTarget.colorOut.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        const bool recorded = RecordRoomLight(app, DESC_TEST_SRC, cb, app.roomGeomUp[RING].Get(), (UINT)layout.total(), rc.mirrorH, UINT_MAX) &&
+                              test.Record(app.cmdList.Get(), *scene, f) &&
+                              RecordCurvedScreen(app, DESC_CURVE_TEST, app.testTarget.colorOut.Get(), shown, app.testEyeOut.Get(), nullptr, cb, UINT_MAX, nullptr,
+                                                 app.curveRoomLuxuryPso.Get(), DESC_LUXURY_TEST);
+        Transition(app.cmdList.Get(), app.testTarget.colorOut.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        app.cmdList->Close();
+        WaitFence(app, SubmitAndSignal(app));
+        std::vector<std::vector<unsigned char>> got, hallPx;
+        if (!recorded || !ReadbackRgba(app, app.testEyeOut.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, got) || got.size() != VIEWS ||
+            !ReadbackRgba(app, test.colour.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, hallPx) || hallPx.size() != VIEWS)
+        { Log("SelfTestLuxury[%s]: FAIL its passes or their readback", name); return false; }
+        size_t shownPx = 0, off = 0, wrongSide = 0, lit = 0, hallCount = 0;
+        int worst = 0;
+        for (int e = 0; e < VIEWS; e++) for (int y = 0; y < TEST_EYE_H; y++) for (int x = 0; x < TEST_EYE_W; x++)
+        {
+            const size_t p = ((size_t)y * TEST_EYE_W + x) * 4;
+            // What the pixel's four rays meet first, by the CPU's tree over the same mesh.
+            int open = 0;
+            float u = 0, v = 0;
+            for (int s = 0; s < 4; s++)
+            {
+                float o[3], d[3];
+                CurveRay(shown, e, x + 0.5f + kCurveSubsamples[s][0], y + 0.5f + kCurveSubsamples[s][1], o, d);
+                const lux::V3 dir(d[0], d[1], d[2]);
+                lux::Bvh::Hit hit;
+                if (!bvh.Trace({ o[0], o[1], o[2] }, lux::Norm(dir), 100.0f, hit, false) || mesh.v[mesh.i[3 * hit.tri]].mat != lux::Screen) continue;
+                const uint32_t* t = &mesh.i[3 * hit.tri];
+                const float w = 1.0f - hit.u - hit.v;
+                u += w * mesh.v[t[0]].u + hit.u * mesh.v[t[1]].u + hit.v * mesh.v[t[2]].u;
+                v += w * mesh.v[t[0]].v + hit.u * mesh.v[t[1]].v + hit.v * mesh.v[t[2]].v;
+                open++;
+            }
+            const unsigned char alpha = hallPx[e][p + 3];
+            if ((open == 4 && alpha > 191) || (open == 0 && alpha < 64)) wrongSide++;
+            if (open == 0) { hallCount++; if (got[e][p] + got[e][p + 1] + got[e][p + 2] > 24) lit++; }
+            if (open != 4 || alpha != 0) continue;
+            shownPx++;
+            float ref[4];
+            const RgbaImage pic{ pictures[e].data(), W, H, W * 4 };
+            if (!SampleRgba(pic, u * 0.25f, v * 0.25f, ref)) { off++; continue; }
+            int diff = 0;
+            for (int ch = 0; ch < 3; ch++) diff = std::max(diff, std::abs((int)got[e][p + ch] - (int)std::lround(std::min(std::max(ref[ch], 0.0f), 1.0f) * 255.0f)));
+            worst = std::max(worst, diff);
+            if (diff > 3) off++;
+        }
+        const size_t total = (size_t)VIEWS * TEST_EYE_W * TEST_EYE_H;
+        const bool good = shownPx * 20 > total && off * 200 <= shownPx && wrongSide * 500 <= total && lit * 10 > hallCount * 6;
+        Log("SelfTestLuxury[%s]: %zu picture pixels, %zu more than 3/255 off (worst %d); %zu of %zu pixels on the wrong side of the hall's edge; %zu of %zu hall pixels lit - %s",
+            name, shownPx, off, worst, wrongSide, total, lit, hallCount, good ? "PASS" : "FAIL");
+        ok = good && ok;
+        if (app.opt.doDump)
+        {
+            char file[64];
+            snprintf(file, sizeof(file), "room-eyes-%s-luxury.ppm", name);
+            FILE* out = nullptr;
+            if (!fopen_s(&out, file, "wb") && out)
+            {
+                fprintf(out, "P6\n%d %d\n255\n", TEST_EYE_W * 2, TEST_EYE_H);
+                for (int y = 0; y < TEST_EYE_H; y++) for (int e = 0; e < VIEWS; e++) for (int x = 0; x < TEST_EYE_W; x++)
+                    fwrite(got[e].data() + ((size_t)y * TEST_EYE_W + x) * 4, 1, 3, out);
+                fclose(out);
+            }
+        }
+    }
+    Log("SelfTestLuxury: exit %s", ok ? "ok" : "FAILED");
+    return ok;
+}
+
 // With the edges faded, both eyes show the picture's own first and last columns, and
 // the outermost columns are the same in the two eyes (CPU reference; SelfTestWarp has
 // already shown the GPU draws the same).
@@ -9542,7 +9850,9 @@ static bool SelfTest(App& app)
     else
     {
         const bool roomOk = SelfTestRoom(app, synth);
-        if (roomOk) RememberRoomTestPass(roomKey);
+        const bool luxuryOk = SelfTestLuxury(app);
+        if (roomOk && luxuryOk) RememberRoomTestPass(roomKey);
+        ok = luxuryOk && ok;
         ok = roomOk && ok;
     }
 
@@ -10503,6 +10813,8 @@ static void RunFrameLoop(App& app)
     RoomLife roomLife;
     RoomEmitterLayout roomLayout;
     std::vector<RoomEmitter> roomGeometry;
+    UINT64 luxuryFrequency = 0;                             // the graphics queue's timestamps a second (the luxury hall times itself)
+    if (FAILED(app.gfxQueue->GetTimestampFrequency(&luxuryFrequency))) luxuryFrequency = 0;
     UINT standsVerts = 0;                                   // the theatre's stands in mesh upload 0 (0: none)
     bool standsFailedLogged = false;
     bool roomGeometryDirty = false, roomFailedLogged = false;
@@ -10836,7 +11148,7 @@ static void RunFrameLoop(App& app)
             const float viewWidth = controlled ? desktop.width : 2.0f * ScreenAnchor::distance * tanHalfX;
             float viewDistance = controlled ? desktop.distance : ScreenAnchor::distance;
             RoomTheatre theatre;
-            const bool seated = roomWanted && RoomHasSeats(app.opt.roomEnv) && RoomTheatreSeat(app.opt.roomSeat, theatre);
+            const bool seated = roomWanted && RoomHasSeats(app.opt.roomEnv) && RoomTheatreSeat(app.opt.roomEnv, app.opt.roomSeat, theatre);
             if (seated) viewDistance = theatre.distance;
             if (seated && std::fabs(seatedLogged - viewDistance) > 1e-3f)
             {
@@ -10947,7 +11259,7 @@ static void RunFrameLoop(App& app)
                             roomRejected = false;
                             roomFailedLogged = false;
                             roomGeometryDirty = true;
-                            standsVerts = RoomHasSeats(room.env) ? UploadStandsMesh(app, room, 0) : 0;
+                            standsVerts = RoomHasSeats(room.env) && room.env != kRoomEnvLuxury ? UploadStandsMesh(app, room, 0) : 0;
                             // Say which floor won: SteamVR's (or the seated guess), or the screen's
                             // bottom edge when the screen reaches below it.
                             char floorWhy[128];
@@ -10987,7 +11299,10 @@ static void RunFrameLoop(App& app)
             RoomLifeSettings activeLife = app.opt.life;
             if (!app.controllerMenu.VrexEnabled()) activeLife.vrex = 0;
             const bool lifeProjection = roomOn && ((activeLife.flags & 12) != 0 || activeLife.vrex != 0);
-            const bool projectionScreen = curvedScreen || lifeProjection;
+            // The luxury theatre draws the picture in its proscenium, at the eyes' full size.
+            const bool luxuryRoom = roomOn && room.env == kRoomEnvLuxury;
+            UpdateLuxury(app, luxuryRoom, room, screen.size.width, screen.size.height, cylinder, NowSeconds());
+            const bool projectionScreen = curvedScreen || lifeProjection || luxuryRoom;
             const bool roomFlat = roomOn && !projectionScreen;
             roomLife.EnableAudio(roomOn && (app.opt.life.flags & 1) != 0);
             if (app.opt.headLocked && (app.opt.curve > 0 || app.opt.ambilight || app.opt.worldColor != 0) && !headLockedNoticeLogged)
@@ -11233,7 +11548,8 @@ static void RunFrameLoop(App& app)
                     if (timed) app.cmdList->EndQuery(app.timeHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, timeBase);
                     D3D12_GPU_VIRTUAL_ADDRESS roomCb = 0;
                     ID3D12PipelineState* roomEyePso = nullptr;
-                    bool rcStands = false;
+                    bool rcStands = false, drawLuxury = false;
+                    LuxuryFrame luxuryFrame;
                     if (roomOn && eyeImage.ready)
                     {
                         const double tn = NowSeconds();
@@ -11254,6 +11570,28 @@ static void RunFrameLoop(App& app)
                         look.env = app.opt.roomEnv;
                         const RoomShading shading = MakeRoomShading(room, app.opt.room, app.opt.worldColor, screen.size.width * screen.size.height, look);
                         RoomConstants rc = MakeRoomConstants(room, shading, roomLayout, view, app.srcW, app.srcH, alpha);
+                        if (luxuryRoom && app.luxuryScene && !app.luxuryFailed)
+                        {
+                            if (!app.luxury.colour)
+                            {
+                                app.luxuryFailed = !app.luxury.EnsureTargets(app.eyeW, app.eyeH, LuxuryLogLine);
+                                if (!app.luxuryFailed) MakeLuxurySrvs(app, app.luxury, DESC_LUXURY_MAIN);
+                            }
+                            drawLuxury = !app.luxuryFailed;
+                            if (drawLuxury)
+                            {
+                                LuxuryFrame& f = luxuryFrame;
+                                app.luxury.DrawSize(app.eyeW, app.eyeH, f.w, f.h);
+                                rc.rpad6 = (float)f.w / (float)app.eyeW; rc.rpad7 = (float)f.h / (float)app.eyeH;
+                                LuxuryLight(f, app.opt.room, app.opt.roomLight, app.opt.roomLightColor, shading.world);
+                                const float up = (float)std::min(std::max((tn - app.luxurySince) / 1.2, 0.0), 1.0);
+                                f.fade = up * up * (3.0f - 2.0f * up);
+                                f.glow = glowWanted; f.glowHalfW = view.glowHalfW; f.glowHalfH = view.glowHalfH; f.glowTexture = app.ambiTex.Get();
+                                f.gridX = (UINT)roomLayout.gridX; f.gridY = (UINT)roomLayout.gridY; f.emitters = (UINT)roomLayout.lampIndex();
+                                f.emitterBuffer = app.roomEmitters.Get();
+                                f.slot = (UINT)ring;
+                            }
+                        }
                         LifePlayer lifePlayer;
                         auto screenInverse=vrxmenu::Inverse(screen.pose.orientation);
                         XrVector3f eyeMiddle{(views[0].pose.position.x+views[1].pose.position.x)*.5f,(views[0].pose.position.y+views[1].pose.position.y)*.5f,(views[0].pose.position.z+views[1].pose.position.z)*.5f};
@@ -11291,7 +11629,7 @@ static void RunFrameLoop(App& app)
                                              splitTimes ? timeBase : UINT_MAX))
                             splitDone = false;
                         roomEyePso = RoomEyePso(app, rc);
-                        rcStands = rc.standsRows > 0;
+                        rcStands = rc.standsRows > 0 && !luxuryRoom;
                     }
                     if (needEyes && eyeImage.ready)
                     {
@@ -11308,8 +11646,22 @@ static void RunFrameLoop(App& app)
                             if (!standsFailedLogged) Log("RunFrameLoop: FAIL the stands' raster - they are left out");
                             standsFailedLogged = true;
                         }
+                        if (drawLuxury)
+                        {
+                            for (int e = 0; e < VIEWS; e++)
+                            {
+                                LuxuryProjection(cc, e, luxuryFrame.m[e]);
+                                for (int k = 0; k < 3; k++) luxuryFrame.eye[e][k] = cc.eye[e].origin[k];
+                            }
+                            const double scaleWas = app.luxury.Scale(), took = app.luxury.Milliseconds();
+                            drawLuxury = app.luxury.Record(app.cmdList.Get(), *app.luxuryScene, luxuryFrame, luxuryFrequency);
+                            if (app.luxury.Scale() != scaleWas)
+                                Log("RunFrameLoop: the luxury hall is drawn at %.0f%% of the eyes' size (it took %.1f ms of the GPU, for %.1f)",
+                                    app.luxury.Scale() * 100.0, took, LuxuryRenderer::kBudgetMs);
+                            if (drawLuxury) roomEyePso = app.curveRoomLuxuryPso.Get();
+                        }
                         if (!RecordCurvedScreen(app, DESC_CURVE_MAIN, target.colorOut.Get(), cc, app.eyeOut.Get(), app.eimgs[eyeImage.index].texture, roomCb,
-                                                splitTimes ? timeBase : UINT_MAX, nullptr, roomEyePso, DESC_STANDS_MAIN,
+                                                splitTimes ? timeBase : UINT_MAX, nullptr, roomEyePso, drawLuxury ? DESC_LUXURY_MAIN : DESC_STANDS_MAIN,
                                                 compositedPanels != 0))
                         { splitDone = false; compositedPanels = 0; }
                         drewRoom = roomFlat;
@@ -11912,6 +12264,7 @@ static void Shutdown(App& app)
     if (app.worker.joinable()) app.worker.join();
     app.anchorCv.notify_all();
     if (app.anchorThread.joinable()) app.anchorThread.join();
+    app.luxuryLoader.Stop();
     app.motion.Release();
     if (app.cap.thread.joinable()) app.cap.thread.join();
     WaitFence(app, app.fenceVal);

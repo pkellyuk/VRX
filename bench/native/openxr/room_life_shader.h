@@ -135,7 +135,7 @@ float3 LifeCompose(float3 base,int kind,float2 uv,float2 guv,uint e,float3 o,flo
     float3 ray=normalize(d), p=0, n=0; float limit=1000;
     bool surface=kind>=1 && kind<=ROOM_FACES;
     if(surface) { FacePointH(kind-1,uv.x,uv.y,p,n); limit=length(p-o); }
-#if ROOM_STANDS
+#if ROOM_STANDS || ROOM_LUXURY
     if(kind>=ROOM_KIND_STANDS) { limit=uv.x*length(d); p=o+ray*limit; int normal=(kind-ROOM_KIND_STANDS)%6, ax=normal/2; float sg=normal%2==0?1:-1; n=ax==0?float3(sg,0,0):ax==1?float3(0,sg,0):float3(0,0,sg); surface=true; }
 #endif
     // The screen occludes creatures behind it; those in front share its projection

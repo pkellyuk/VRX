@@ -128,8 +128,9 @@ public sealed class Profile
     // opens in the cinema with seats (Shown); the engine still draws it. Dungeon (5)
     // and Hell (6) share the room's bounds, with their own masonry and emissive detail.
     // Cyberpunk (7) and Starship (8) use the theatre's tiered seating and seat distance.
-    public const int EnvironmentRoom = 0, EnvironmentCinema = 1, EnvironmentOpenAir = 2, EnvironmentLounge = 3, EnvironmentTheatre = 4, EnvironmentDungeon = 5, EnvironmentHell = 6, EnvironmentCyberpunk = 7, EnvironmentStarship = 8, EnvironmentCount = 9;
-    public static bool HasSeats(int environment) => environment is EnvironmentTheatre or EnvironmentCyberpunk or EnvironmentStarship;
+    // The luxury theatre (9, XLUXURY.md) has three rows of its own.
+    public const int EnvironmentRoom = 0, EnvironmentCinema = 1, EnvironmentOpenAir = 2, EnvironmentLounge = 3, EnvironmentTheatre = 4, EnvironmentDungeon = 5, EnvironmentHell = 6, EnvironmentCyberpunk = 7, EnvironmentStarship = 8, EnvironmentLuxury = 9, EnvironmentCount = 10;
+    public static bool HasSeats(int environment) => environment is EnvironmentTheatre or EnvironmentCyberpunk or EnvironmentStarship or EnvironmentLuxury;
     public int RoomEnvironment { get; set; }
 
     // The environment the list shows for a saved one: the hidden seatless cinema becomes the
@@ -171,7 +172,15 @@ public sealed class Profile
     // room.h kRoomHallWidth and RoomTheatreSeat: the hall's rows are laid out for a 5.7 m
     // screen (the default width) whatever the screen's own width; a seat's distance, metres.
     public const float HallWidth = 5.7f;
-    public static float SeatDistance(int seat) => TheatreDistance(HallWidth, seat);
+    public static float SeatDistance(int environment, int seat) => environment == EnvironmentLuxury
+        ? LuxuryFront + LuxuryPitch * (seat is < SeatFront or >= SeatCount ? SeatMiddle : seat)
+        : TheatreDistance(HallWidth, seat);
+
+    // room.h kRoomLuxuryFront and kRoomLuxuryPitch: the luxury theatre's first row and the space
+    // between its rows, metres. Its room light starts at LuxuryRoomLight when it is picked and
+    // the light is still a fresh install's (or off): its lamps are the room.
+    public const float LuxuryFront = 4.6f, LuxuryPitch = 1.9f;
+    public const int LuxuryRoomLight = 60;
 
     public static float TheatreDistance(float width, int seat)
     {

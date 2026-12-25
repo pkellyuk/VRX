@@ -32,7 +32,7 @@ int main(int argc,char**)
     RoomLife::ResolveContact(left,right);
     Check(left.v.x<0 && right.v.x>0 && fabsf(left.v.x+right.v.x)<.00001f,"creature contacts exchange momentum and bounce apart");
     RoomLife life;
-    for(int env=0;env<9;++env) for(int curve=0;curve<2;++curve)
+    for(int env=0;env<kRoomEnvCount;++env) for(int curve=0;curve<2;++curve)
     {
         RoomInputs in; in.W=5.7f; in.H=3.2f; in.eye[2]=3; in.floorY=-1.5f; in.env=env;
         if(curve) Check(BuildCylinder(in.W,in.H,3,1,in.cyl),"test cylinder");
