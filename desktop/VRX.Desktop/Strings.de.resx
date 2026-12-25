@@ -335,10 +335,13 @@
     <value>Umgebung</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Wo der Bildschirm steht. Raum (Standard): der schlichte Raum, klar und ruhig, mit Glaswänden, Spiegelungen und einem Licht, das Sie unten wählen. Scheunenkino: eine offene Holzscheune bei Sonnenuntergang, mit Lichterketten, Laternen, Heuballen und braunen Ledersesseln vor einem goldenen Feld. Lounge: ein Heimkino – Eichenboden mit Teppich, getäfelte Wände mit je zwei Lampen pro Seite, Deckenspots (beide vom Raumlicht beleuchtet) und Holzlamellen hinter dem Bildschirm. Kino mit Sitzplätzen: ein Kinosaal mit ansteigenden Sitzreihen um Sie herum – Samtvorhänge, schwarze Maskierung um den Bildschirm, gemusterter Teppich mit Stufenlichtern an den Gängen und Wandleuchten, die vom Raumlicht beleuchtet werden; wählen Sie unten Ihren Sitzplatz, der den Abstand zum Bildschirm bestimmt. Kerkerkino: eine gewölbte Steinhalle mit Kronleuchtern, Feuern, Bannern, Wasserspeiern und Mondstrahlen durch hohe Fenster. Hölle: ein Höhlenkino aus dunklem Fels mit Feuern und Lavaströmen. Cyberpunk-Neonkino: dunkles Holz mit roten und grünen Neonlinien, Papierlaternen, Bambus und einem breiten Fenster auf Wolken im Sternenlicht. Raumschiffkino: ansteigende Sitzreihen zwischen Metallschotten, leuchtende Spanten und Sichtfenster mit Sternen und einem blauen Planeten. Raum der Zukunft: eine Lounge über den Wolken, mit leuchtenden Cyan-Linien und einem Wolkenmeer im Sonnenuntergang davor. Himmel: cremefarbener Marmor und Gold unter einem Himmelsring, mit einer strahlenden Sonne über den Wolken hinter den Bögen. Mondbasis-Kino: ein Kino in einer Station auf dem Mond, mit Blick auf die Erde, einem Raumanzug und schwarzen Sesseln. Xeno-Kino: ein dunkler biomechanischer Saal aus Rippen, Kabeln und Präparategläsern, über dessen Deckenring ein Wesen schläft. Waifu-Kino: rosa Neon, Kirschblüten, Papierlaternen und eine Figur im Kimono. Art-déco-Kino: schwarzer Marmor, goldene Fächer und burgunderroter Samt. Gotisches Kino: dunkle Steingewölbe, rotes Glas, Wasserspeier und Kerzen. Tempelritter-Kino: eine Halle aus Sandstein mit Rittern und weißen Bannern. Patriotisches Kino: Mahagoni, blaue Säulen, ein Bronzeadler und eine Sternendecke. Kino zum chinesischen Neujahr: Seidenlaternen, goldene Drachen, Pflaumenblüten und ein Löwenkopf. Samurai-Kino: Holz und Papierwände, eine Rüstung, Schwerter und ein roter Ahorn. Kristallkino: violetter Marmor, goldene Rippen, leuchtender Quarz und ein Kristalllüster. Luxus-Heimkino: ein Privatkino in honigfarbenem Nussbaum und rotem Damast, mit geschnitztem Bühnenrahmen, Reihen roter Ledersessel, leuchtenden Kugellampen und Sternenhimmel. In Scheune, Kerker, Hölle, Raum der Zukunft, Himmel, Mondbasis, Neonkino, Xeno-Kino, den acht danach genannten Kinos und Luxus-Heimkino regelt das Raumlicht die Lampen, und die Reihen sind 4,6, 6,5 und 8,4 m vom Bildschirm entfernt; das Laden dauert einige Sekunden. Jede Umgebung wird wie der Raum vom Bild beleuchtet, und der Regler „Raum“ bestimmt, wie stark ihre Oberflächen reflektieren. Nur Bildschirm: gar kein Raum, nur der Bildschirm. Wenn Sie eine wählen, während der Raum aus ist, wird er eingeschaltet. Nicht mit „Bildschirm folgt meinem Kopf“. Wirkt sofort; pro Spiel gespeichert.</value>
+    <value>Wo der Bildschirm steht. Gaming-Raum (Standard): ein dunkler Raum, der wenig Leistung braucht, mit schmaler LED-Linie rund um die Decke, hellblauen Neonröhren und einem einzigen Gaming-Stuhl, Ihrem. Schlichter Raum: der schlichte Raum, klar und ruhig, mit Glaswänden, Spiegelungen und einem Licht, das Sie unten wählen. Scheunenkino: eine offene Holzscheune bei Sonnenuntergang, mit Lichterketten, Laternen, Heuballen und braunen Ledersesseln vor einem goldenen Feld. Lounge: Samtvorhänge und eine Holzbühne um den Bildschirm, ein Steinkamin, Bücherregale, Kerzen und eine Sternendecke, gesehen von einem großen Ecksofa. Kino mit Sitzplätzen: ein Kinosaal mit ansteigenden Sitzreihen um Sie herum – Samtvorhänge, schwarze Maskierung um den Bildschirm, gemusterter Teppich mit Stufenlichtern an den Gängen und Wandleuchten, die vom Raumlicht beleuchtet werden; wählen Sie unten Ihren Sitzplatz, der den Abstand zum Bildschirm bestimmt. Kerkerkino: eine gewölbte Steinhalle mit Kronleuchtern, Feuern, Bannern, Wasserspeiern und Mondstrahlen durch hohe Fenster. Hölle: ein Höhlenkino aus dunklem Fels mit Feuern und Lavaströmen. Cyberpunk-Neonkino: dunkles Holz mit roten und grünen Neonlinien, Papierlaternen, Bambus und einem breiten Fenster auf Wolken im Sternenlicht. Raumschiffkino: eine Brücke unter einem großen Ring aus bernsteinfarbenem Licht, mit Bedientafeln, schrägen Fenstern auf einen blauen Planeten und Ledersesseln. Raum der Zukunft: eine Lounge über den Wolken, mit leuchtenden Cyan-Linien und einem Wolkenmeer im Sonnenuntergang davor. Himmel: cremefarbener Marmor und Gold unter einem Himmelsring, mit einer strahlenden Sonne über den Wolken hinter den Bögen. Mondbasis-Kino: ein Kino in einer Station auf dem Mond, mit Blick auf die Erde, einem Raumanzug und schwarzen Sesseln. Xeno-Kino: ein dunkler biomechanischer Saal aus Rippen, Kabeln und Präparategläsern, über dessen Deckenring ein Wesen schläft. Waifu-Kino: rosa Neon, Kirschblüten, Papierlaternen und eine Figur im Kimono. Art-déco-Kino: schwarzer Marmor, goldene Fächer und burgunderroter Samt. Gotisches Kino: dunkle Steingewölbe, rotes Glas, Wasserspeier und Kerzen. Tempelritter-Kino: eine Halle aus Sandstein mit Rittern und weißen Bannern. Patriotisches Kino: Mahagoni, blaue Säulen, ein Bronzeadler und eine Sternendecke. Kino zum chinesischen Neujahr: Seidenlaternen, goldene Drachen, Pflaumenblüten und ein Löwenkopf. Samurai-Kino: Holz und Papierwände, eine Rüstung, Schwerter und ein roter Ahorn. Kristallkino: violetter Marmor, goldene Rippen, leuchtender Quarz und ein Kristalllüster. Luxus-Heimkino: ein Privatkino in honigfarbenem Nussbaum und rotem Damast, mit geschnitztem Bühnenrahmen, Reihen roter Ledersessel, leuchtenden Kugellampen und Sternenhimmel. Im Gaming-Raum und in der Lounge bestimmt „Abstand“, wo Sie sitzen. In Scheune, Raumschiff, Kerker, Hölle, Raum der Zukunft, Himmel, Mondbasis, Neonkino, Xeno-Kino, den acht danach genannten Kinos und Luxus-Heimkino regelt das Raumlicht die Lampen, und die Reihen sind 4,6, 6,5 und 8,4 m vom Bildschirm entfernt; das Laden dauert einige Sekunden. Jede Umgebung wird wie der Raum vom Bild beleuchtet, und der Regler „Raum“ bestimmt, wie stark ihre Oberflächen reflektieren. Nur Bildschirm: gar kein Raum, nur der Bildschirm. Wenn Sie eine wählen, während der Raum aus ist, wird er eingeschaltet. Nicht mit „Bildschirm folgt meinem Kopf“. Wirkt sofort; pro Spiel gespeichert.</value>
+  </data>
+  <data name="EnvironmentStudio" xml:space="preserve">
+    <value>Gaming-Raum (Standard)</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
-    <value>Raum (Standard)</value>
+    <value>Schlichter Raum</value>
   </data>
   <data name="EnvironmentCinema" xml:space="preserve">
     <value>Kino</value>
@@ -1404,10 +1407,10 @@ Dies kann nicht rückgängig gemacht werden. Noch nicht eingerichtete Spiele sta
     <value>Die gespeicherten Website-Berechtigungen konnten nicht zurückgesetzt werden.</value>
   </data>
   <data name="GameHelpStart" xml:space="preserve">
-    <value>Hilfe zu diesem Spiel</value>
+    <value>Hilfe zu diesem Inhalt</value>
   </data>
   <data name="GameHelpSettings" xml:space="preserve">
-    <value>Einstellungen für Spielhilfe</value>
+    <value>Einstellungen für Inhaltshilfe</value>
   </data>
   <data name="GameHelpSharingHint" xml:space="preserve">
     <value>Wählen Sie einen Dienst. Hilfe zum aktuellen Bildschirm sendet ein VRX-Bildschirmbild und eine Frage an diesen Dienst. Nichts wird geteilt, bevor Sie es erlauben.</value>
@@ -1428,13 +1431,13 @@ Dies kann nicht rückgängig gemacht werden. Noch nicht eingerichtete Spiele sta
     <value>Starten Sie eine VRX-Sitzung und aktivieren Sie die Controller, um den aktuellen Bildschirm aufzunehmen.</value>
   </data>
   <data name="GameHelpCapturing" xml:space="preserve">
-    <value>Aktueller VRX-Bildschirm wird für die Spielhilfe aufgenommen…</value>
+    <value>Der aktuelle VRX-Bildschirm wird für die Hilfe aufgenommen…</value>
   </data>
   <data name="GameHelpCaptureFailed" xml:space="preserve">
-    <value>Die Bildschirmaufnahme wurde nicht abgeschlossen. Bitte versuchen Sie die Spielhilfe erneut.</value>
+    <value>Die Bildschirmaufnahme wurde nicht abgeschlossen. Bitte versuchen Sie es erneut.</value>
   </data>
   <data name="GameHelpImageTooLarge" xml:space="preserve">
-    <value>Das Spielhilfe-Bild ist zu groß zum Hochladen.</value>
+    <value>Das Bildschirmbild ist zu groß zum Hochladen.</value>
   </data>
   <data name="GameHelpRetry" xml:space="preserve">
     <value>Hilfe erneut versuchen</value>
@@ -1449,7 +1452,7 @@ Dies kann nicht rückgängig gemacht werden. Noch nicht eingerichtete Spiele sta
     <value>Aktueller Bildschirm wird angehängt…</value>
   </data>
   <data name="GameHelpPreparingQuestion" xml:space="preserve">
-    <value>Frage für die Spielhilfe wird vorbereitet…</value>
+    <value>Die Frage wird vorbereitet…</value>
   </data>
   <data name="GameHelpSearching" xml:space="preserve">
     <value>Frage gesendet. Hier können Sie Rückfragen stellen.</value>
@@ -1458,7 +1461,7 @@ Dies kann nicht rückgängig gemacht werden. Noch nicht eingerichtete Spiele sta
     <value>Schließen Sie die Einwilligungs- oder Anmeldeaufforderung der Website ab; die Hilfe geht danach automatisch weiter.</value>
   </data>
   <data name="GameHelpNoConsent" xml:space="preserve">
-    <value>Die Screenshot-Freigabe ist aus. Aktivieren Sie sie unter „Einstellungen für Spielhilfe“.</value>
+    <value>Das Teilen von Screenshots ist aus. Aktivieren Sie es unter „Einstellungen für Inhaltshilfe“.</value>
   </data>
   <data name="GameHelpExistingDraft" xml:space="preserve">
     <value>Die Website hat bereits einen Entwurf. Löschen Sie ihn und wählen Sie dann „Hilfe erneut versuchen“.</value>
@@ -1467,7 +1470,7 @@ Dies kann nicht rückgängig gemacht werden. Noch nicht eingerichtete Spiele sta
     <value>Die Website ist noch nicht bereit. Schließen Sie alle Aufforderungen der Website ab und wählen Sie dann „Hilfe erneut versuchen“.</value>
   </data>
   <data name="GameHelpPrompt" xml:space="preserve">
-    <value>Bestimmen Sie das Spiel und die genaue Szene in diesem Screenshot. Geben Sie mir einen hilfreichen Hinweis, was als Nächstes zu tun ist, ohne größere Spoiler, und fügen Sie Links zu passenden Komplettlösungen oder Guides hinzu. Wenn Sie es nicht sicher erkennen, stellen Sie mir eine Frage, statt zu raten.</value>
+    <value>Finden Sie heraus, was dieser Screenshot zeigt: einen Film, eine Serie, ein Video, ein Spiel, eine App oder etwas anderes. Nennen Sie den Titel und, wenn möglich, die genaue Szene. Bei einem Film, einer Serie oder einem Video sagen Sie mir kurz, worum es geht, wer mitspielt und was in dieser Szene passiert, mit Links zu weiteren Informationen. Bei einem Spiel geben Sie mir einen hilfreichen Hinweis, was als Nächstes zu tun ist, mit Links zu passenden Komplettlösungen oder Guides. Bei allem anderen erklären Sie, was zu sehen ist, und helfen Sie mir damit. Vermeiden Sie größere Spoiler. Wenn Sie es nicht sicher erkennen, stellen Sie mir eine Frage, statt zu raten.</value>
   </data>
   <data name="VrexUbuntu" xml:space="preserve"><value>Vrex Ubuntu</value></data>
   <data name="VrexModelSettings" xml:space="preserve"><value>Vrex-KI-Einstellungen…</value></data>

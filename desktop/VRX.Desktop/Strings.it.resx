@@ -335,10 +335,13 @@
     <value>Ambiente</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Dove si trova lo schermo. Sala (predefinita): la sala semplice, pulita e tranquilla, con pareti di vetro, riflessi e una luce da scegliere qui sotto. Cinema nel fienile: un fienile di legno aperto al tramonto, con fili di luci, lanterne, balle di fieno e poltrone in pelle marrone davanti a un campo dorato. Salotto: un home theater, con pavimento in rovere e tappeto, pareti rivestite con due lampade per lato, faretti nel soffitto (entrambi accesi dalla luce della sala) e listelli di legno dietro lo schermo. Cinema con poltrone: un cinema con file di poltrone a gradoni intorno a te, tende di velluto, mascheratura nera intorno allo schermo, moquette decorata con luci segnapasso lungo i corridoi e applique alle pareti accese dalla luce della sala; scegli il posto qui sotto, che determina la distanza dello schermo. Cinema nel dungeon: una sala di pietra a volta con lampadari, fuochi, stendardi, gargoyle e raggi di luna da alte finestre. Inferno: un cinema in una caverna di roccia scura con fuochi e fiumi di lava. Cinema neon cyberpunk: legno scuro tracciato da neon rossi e verdi, lanterne di carta, bambù e una grande finestra su nuvole alla luce delle stelle. Cinema sull'astronave: poltrone a gradoni tra paratie metalliche, costoloni illuminati e oblò su stelle e un pianeta blu. Salotto del futuro: un salotto sopra le nuvole, con linee ciano luminose e un mare di nuvole al tramonto all'esterno. Paradiso: marmo crema e oro sotto un anello di cielo, con un sole radioso sulle nuvole oltre gli archi. Cinema della base lunare: un cinema in una base sulla Luna, con vista sulla Terra, una tuta spaziale e poltrone nere. Cinema xeno: una sala biomeccanica buia di costole, cavi e vasi con esemplari, con una creatura che dorme sopra l'anello del soffitto. Cinema waifu: neon rosa, fiori di ciliegio, lanterne di carta e una figura in kimono. Cinema art déco: marmo nero, ventagli dorati e velluto bordeaux. Cinema gotico: volte di pietra scura, vetro rosso, gargoyle e candele. Cinema dei Templari: una sala di arenaria con cavalieri e stendardi bianchi. Cinema patriottico: mogano, colonne blu, un'aquila di bronzo e un soffitto di stelle. Cinema del Capodanno cinese: lanterne di seta, draghi dorati, fiori di pruno e una testa di leone. Cinema samurai: legno e pareti di carta, un'armatura, spade e un acero rosso. Cinema di cristallo: marmo viola, costoloni dorati, quarzo luminoso e un lampadario di cristallo. Home theater di lusso: una sala privata in noce color miele e damasco rosso, con boccascena intagliato, file di poltrone reclinabili in pelle rossa, lampade a globo e soffitto stellato. Nel fienile, nel dungeon, nell'inferno, nel salotto del futuro, nel paradiso, nella base lunare, nel cinema neon, nel cinema xeno, negli otto cinema che lo seguono e nell'home theater di lusso la luce della sala regola le lampade e le file sono a 4,6, 6,5 e 8,4 m dallo schermo; il caricamento richiede qualche secondo. Ognuno è illuminato dall'immagine come la sala, e il cursore Sala regola quanto riflettono le sue superfici. Solo schermo: nessuna sala, solo lo schermo. Sceglierne uno con la sala spenta accende la sala. Non con "Lo schermo segue la mia testa". Effetto immediato; salvato per ogni gioco.</value>
+    <value>Dove si trova lo schermo. Sala gaming (predefinita): una sala scura e leggera per il PC, con una sottile linea LED intorno al soffitto, tubi al neon azzurri e una sola sedia da gaming, la tua. Sala semplice: la sala semplice, pulita e tranquilla, con pareti di vetro, riflessi e una luce da scegliere qui sotto. Cinema nel fienile: un fienile di legno aperto al tramonto, con fili di luci, lanterne, balle di fieno e poltrone in pelle marrone davanti a un campo dorato. Salotto: tende di velluto e un palco di legno intorno allo schermo, un camino di pietra, librerie, candele e un soffitto stellato, visti da un grande divano ad angolo. Cinema con poltrone: un cinema con file di poltrone a gradoni intorno a te, tende di velluto, mascheratura nera intorno allo schermo, moquette decorata con luci segnapasso lungo i corridoi e applique alle pareti accese dalla luce della sala; scegli il posto qui sotto, che determina la distanza dello schermo. Cinema nel dungeon: una sala di pietra a volta con lampadari, fuochi, stendardi, gargoyle e raggi di luna da alte finestre. Inferno: un cinema in una caverna di roccia scura con fuochi e fiumi di lava. Cinema neon cyberpunk: legno scuro tracciato da neon rossi e verdi, lanterne di carta, bambù e una grande finestra su nuvole alla luce delle stelle. Cinema sull'astronave: una plancia sotto un grande anello di luce ambrata, con pannelli di controllo, finestre inclinate su un pianeta blu e poltrone reclinabili in pelle. Salotto del futuro: un salotto sopra le nuvole, con linee ciano luminose e un mare di nuvole al tramonto all'esterno. Paradiso: marmo crema e oro sotto un anello di cielo, con un sole radioso sulle nuvole oltre gli archi. Cinema della base lunare: un cinema in una base sulla Luna, con vista sulla Terra, una tuta spaziale e poltrone nere. Cinema xeno: una sala biomeccanica buia di costole, cavi e vasi con esemplari, con una creatura che dorme sopra l'anello del soffitto. Cinema waifu: neon rosa, fiori di ciliegio, lanterne di carta e una figura in kimono. Cinema art déco: marmo nero, ventagli dorati e velluto bordeaux. Cinema gotico: volte di pietra scura, vetro rosso, gargoyle e candele. Cinema dei Templari: una sala di arenaria con cavalieri e stendardi bianchi. Cinema patriottico: mogano, colonne blu, un'aquila di bronzo e un soffitto di stelle. Cinema del Capodanno cinese: lanterne di seta, draghi dorati, fiori di pruno e una testa di leone. Cinema samurai: legno e pareti di carta, un'armatura, spade e un acero rosso. Cinema di cristallo: marmo viola, costoloni dorati, quarzo luminoso e un lampadario di cristallo. Home theater di lusso: una sala privata in noce color miele e damasco rosso, con boccascena intagliato, file di poltrone reclinabili in pelle rossa, lampade a globo e soffitto stellato. Nella sala gaming e nel salotto ti siedi dove indica Distanza. Nel fienile, nell'astronave, nel dungeon, nell'inferno, nel salotto del futuro, nel paradiso, nella base lunare, nel cinema neon, nel cinema xeno, negli otto cinema che lo seguono e nell'home theater di lusso la luce della sala regola le lampade e le file sono a 4,6, 6,5 e 8,4 m dallo schermo; il caricamento richiede qualche secondo. Ognuno è illuminato dall'immagine come la sala, e il cursore Sala regola quanto riflettono le sue superfici. Solo schermo: nessuna sala, solo lo schermo. Sceglierne uno con la sala spenta accende la sala. Non con "Lo schermo segue la mia testa". Effetto immediato; salvato per ogni gioco.</value>
+  </data>
+  <data name="EnvironmentStudio" xml:space="preserve">
+    <value>Sala gaming (predefinita)</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
-    <value>Sala (predefinita)</value>
+    <value>Sala semplice</value>
   </data>
   <data name="EnvironmentCinema" xml:space="preserve">
     <value>Cinema</value>
@@ -1404,10 +1407,10 @@ L'operazione non può essere annullata. I giochi non ancora configurati partono 
     <value>Impossibile reimpostare le autorizzazioni del sito salvate.</value>
   </data>
   <data name="GameHelpStart" xml:space="preserve">
-    <value>Aiuto per questo gioco</value>
+    <value>Aiuto per questo contenuto</value>
   </data>
   <data name="GameHelpSettings" xml:space="preserve">
-    <value>Impostazioni aiuto gioco</value>
+    <value>Impostazioni aiuto contenuti</value>
   </data>
   <data name="GameHelpSharingHint" xml:space="preserve">
     <value>Scegli un servizio. L'aiuto sulla schermata attuale invia a quel servizio un'immagine dello schermo VRX e una domanda. Non viene condiviso nulla finché non lo consenti.</value>
@@ -1428,13 +1431,13 @@ L'operazione non può essere annullata. I giochi non ancora configurati partono 
     <value>Avvia una sessione VRX e attiva i controller per catturare la schermata attuale.</value>
   </data>
   <data name="GameHelpCapturing" xml:space="preserve">
-    <value>Cattura della schermata VRX attuale per l'aiuto gioco…</value>
+    <value>Cattura della schermata VRX attuale per l'aiuto…</value>
   </data>
   <data name="GameHelpCaptureFailed" xml:space="preserve">
-    <value>La cattura dello schermo non è stata completata. Riprova l'aiuto gioco.</value>
+    <value>La cattura dello schermo non è stata completata. Riprova.</value>
   </data>
   <data name="GameHelpImageTooLarge" xml:space="preserve">
-    <value>L'immagine per l'aiuto gioco è troppo grande da caricare.</value>
+    <value>L'immagine dello schermo è troppo grande per essere caricata.</value>
   </data>
   <data name="GameHelpRetry" xml:space="preserve">
     <value>Riprova aiuto</value>
@@ -1449,7 +1452,7 @@ L'operazione non può essere annullata. I giochi non ancora configurati partono 
     <value>Caricamento della schermata attuale…</value>
   </data>
   <data name="GameHelpPreparingQuestion" xml:space="preserve">
-    <value>Preparazione della domanda per l'aiuto gioco…</value>
+    <value>Preparazione della domanda…</value>
   </data>
   <data name="GameHelpSearching" xml:space="preserve">
     <value>Domanda inviata. Puoi fare altre domande qui.</value>
@@ -1458,7 +1461,7 @@ L'operazione non può essere annullata. I giochi non ancora configurati partono 
     <value>Completa la richiesta di consenso o di accesso del sito; l'aiuto proseguirà automaticamente.</value>
   </data>
   <data name="GameHelpNoConsent" xml:space="preserve">
-    <value>La condivisione degli screenshot è disattivata. Attivala in Impostazioni aiuto gioco.</value>
+    <value>La condivisione degli screenshot è disattivata. Attivala in Impostazioni aiuto contenuti.</value>
   </data>
   <data name="GameHelpExistingDraft" xml:space="preserve">
     <value>Il sito ha già una bozza. Cancellala, poi scegli Riprova aiuto.</value>
@@ -1467,7 +1470,7 @@ L'operazione non può essere annullata. I giochi non ancora configurati partono 
     <value>Il sito non è pronto. Completa le eventuali richieste del sito, poi scegli Riprova aiuto.</value>
   </data>
   <data name="GameHelpPrompt" xml:space="preserve">
-    <value>Identifica il gioco e la scena esatta in questo screenshot. Dammi un suggerimento utile su cosa fare dopo, evitando spoiler importanti, e includi link a soluzioni o guide pertinenti. Se non riesci a identificarlo con sicurezza, fammi una domanda invece di tirare a indovinare.</value>
+    <value>Scopri che cosa mostra questo screenshot: un film, una serie TV, un video, un gioco, un'app o altro. Dimmi il titolo e, se possibile, la scena esatta. Se è un film, una serie o un video, dimmi in breve di che cosa parla, chi ci recita e che cosa succede in questa scena, con link per saperne di più. Se è un gioco, dammi un suggerimento utile su cosa fare dopo, con link a soluzioni o guide pertinenti. In ogni altro caso, spiega che cosa c'è sullo schermo e aiutami. Evita spoiler importanti. Se non riesci a identificarlo con sicurezza, fammi una domanda invece di tirare a indovinare.</value>
   </data>
   <data name="VrexUbuntu" xml:space="preserve"><value>Vrex Ubuntu</value></data>
   <data name="VrexModelSettings" xml:space="preserve"><value>Impostazioni IA di Vrex…</value></data>

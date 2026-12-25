@@ -1,11 +1,14 @@
 # The modelled halls (xluxury branch)
 
-Sixteen rooms built the way the [luxury home theatre](XLUXURY.md) is: real geometry with its own
+Nineteen rooms built the way the [luxury home theatre](XLUXURY.md) is: real geometry with its own
 baked light, lit live by the picture. Each follows a reference picture. In the desktop app they
 are in **Room > Environment**; `--room-env=` takes the name or the number, at any `--room`.
 
 | Room | `--room-env` | What it is |
 |---|---|---|
+| **Gaming room** (the default) | `studio`, 22 | A light, quick room: LED lines in the ceiling, light blue neon, one gaming chair. No rows: the chair is where the Distance slider puts you. |
+| **Lounge** | `lounge`, 3 | Brown velvet and timber round a starry ceiling with a violet cove: red-lit curtains over a low stage, a stone fireplace, a bookcase, plants and candles, and a big corner sofa with you on it, wherever the Distance slider puts it. It replaces the first lounge. |
+| **Starship cinema** | `starship`, 8 | A ship's lounge under a great oval of lit segments: ribs with a line of amber down each, screens of controls, slanting windows over a planet. The ship, its name and its emblem are our own. It replaces the first starship. |
 | **Barn cinema** | `barn`, `open-air`, 2 | A timber barn whose left side stands open to a golden meadow at sunset. It replaces the open air at night. |
 | **Dungeon cinema** | `dungeon`, 5 | A Gothic stone hall: ribbed vaults, leaded windows with moonbeams, gargoyles, candle hoops, braziers and a dragon over the screen. It replaces the first dungeon. |
 | **Hell** | `hell`, 6 | A cavern with lava falls, braziers, gargoyles, banners and a horned skull over the screen. It replaces the first Hell. |
@@ -23,6 +26,9 @@ are in **Room > Environment**; `--room-env=` takes the name or the number, at an
 | **Samurai cinema** | `samurai`, 20 | Dark timber, red walls and lit paper: a suit of armour, five swords, banners, a red maple in its tray, and a round window with bamboo before a red sun. |
 | **Crystal cinema** | `crystal`, 21 | Violet marble under ribs of gold: clusters of quartz lit from their roots on gold stands, a crystal ball, and a chandelier of hanging points. |
 
+![Gaming room](docs/vrx-gaming-room.jpg)
+![Lounge](docs/vrx-lounge.jpg)
+![Starship cinema](docs/vrx-starship-cinema.jpg)
 ![Barn cinema](docs/vrx-barn-cinema.jpg)
 ![Dungeon cinema](docs/vrx-dungeon-cinema.jpg)
 ![Hell](docs/vrx-hell.jpg)
@@ -46,13 +52,14 @@ Room light 60%.)
 ## In use
 
 Everything works as in the luxury theatre: three rows (4.6, 6.5 and 8.4 m).
+The gaming room and the lounge have none (`RoomSitsFree`): the Distance slider places you.
 
 - **Room light** sets the hall's own lamps and fires and the light they cast, from off to full;
   **Light colour** tints both. The sky, sun and moon outside stay as they are, so a hall with its
   lamps out is still lit from its windows. (In Hell the fires and lava are the only light.)
 - **Room** is how strongly the whole hall shows. At 0 it stays, at its dimmest (as at 5%); to have
   no room at all, choose **Screen only** in the Environment list.
-- **Glass walls** and **Reflections** rest. A profile saved with one of the five replaced rooms
+- **Glass walls** and **Reflections** rest. A profile saved with one of the seven replaced rooms
   opens in the new one.
 
 The first time a hall is built, its room is plain and a panel asks to wait. After that it comes
@@ -95,6 +102,9 @@ Each adds two files:
 | Patriot | `room_patriot.h` | the salons' |
 | Chinese New Year, samurai | `room_orient.h` | the salons' |
 | Crystal | `room_crystal.h` | the salons' |
+| Gaming room | `room_studio.h` | `room_studio_shader.h` |
+| Lounge | `room_lounge.h` | the salons' |
+| Starship | `room_starship.h` | the salons' |
 
 `room_sky_shader.h` holds what the skies share. There are no image or model files: all of it is
 made by code. What the theatre did not need:
@@ -116,7 +126,7 @@ made by code. What the theatre did not need:
   its other vertices take it from there.
 - **Limbs** (`Limbed`, `room_xeno.h`): a round body swept along a smooth line, its radius free to
   swell along it and round it: the xeno cinema's bones and hoses.
-- **The salons** (the last seven rooms) share a kit, `room_salon.h`, and a shader, `room_salon_shader.h`.
+- **The salons** (the seven from art deco to crystal, the lounge and the starship) share a kit, `room_salon.h`, and a shader, `room_salon_shader.h`.
   A room is a `Look` - a list of `Paint`s, each a colour with a finish: velvet, metal, wood, marble,
   lit paper, crystal and so on - with its layout, builders, seat work and lights, in one row of the
   table in `room_salons.h`. The shader's table of paints is written from the same `Look`, and every
@@ -130,6 +140,9 @@ RTX 5060 Ti and a 16-thread CPU, nothing else running:
 
 | Room | Triangles | GPU time | Time to build |
 |---|---|---|---|
+| Gaming room | 100,000 | 0.7 ms | 0.7 s |
+| Lounge | 451,000 | 1.9 ms | 5 s |
+| Starship cinema | 510,000 | 1.8 ms | 5 s |
 | Luxury theatre | 557,000 | 1.8 ms | 6 s |
 | Future Room | 551,000 | 2.0 ms | 10 s |
 | Heaven | 822,000 | 2.1 ms | 12 s |
@@ -155,7 +168,8 @@ always keeps its own.
 ## Tests
 
 - `test-room-luxury.bat --hell` (`--future`, `--heaven`, `--barn`, `--moon`, `--dungeon`, `--neon`, `--xeno`,
-  `--waifu`, `--deco`, `--gothic`, `--templar`, `--patriot`, `--lunar`, `--samurai`, `--crystal`; the
+  `--waifu`, `--deco`, `--gothic`, `--templar`, `--patriot`, `--lunar`, `--samurai`, `--crystal`, `--studio`,
+  `--lounge`, `--starship`; the
   theatre without one): 81 shapes of the hall must be sound and leave the whole screen in view,
   then ten views are drawn and compared with rays. `--halls` runs the 81 shapes alone, `--quick`
   the views alone. `--light`, `--room` and `--colour` set the sliders for the views.

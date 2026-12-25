@@ -9,7 +9,7 @@ namespace lux
 {
 // ------------------------------------------------------------------- paints
 // How a paint is drawn. (Its numbers are the shader's.)
-enum Finish { Plain = 0, Fabric = 1, Burnished = 2, Glowing = 3, Grained = 4, Veined = 5, PaperLit = 6, Waxen = 7, Flaming = 8, Carven = 9, Glazed = 10, Woven = 11, Gemlike = 12, Hide = 13, Damasked = 14, Furry = 15 };
+enum Finish { Plain = 0, Fabric = 1, Burnished = 2, Glowing = 3, Grained = 4, Veined = 5, PaperLit = 6, Waxen = 7, Flaming = 8, Carven = 9, Glazed = 10, Woven = 11, Gemlike = 12, Hide = 13, Damasked = 14, Furry = 15, Tweed = 16, Orbital = 17 };
 struct Paint
 {
     V3 c, metal, emit;

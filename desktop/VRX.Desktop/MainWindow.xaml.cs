@@ -309,7 +309,7 @@ public partial class MainWindow : Window
         ReflectSlider.Value = p.RoomReflections;
         LightSlider.Value = p.RoomLight;
         FillLightColourList(p.RoomLightColor);
-        EnvironmentList.SelectedIndex = Profile.ShownEnvironment(p.RoomEnvironment);
+        ChosenEnvironment = Profile.ShownEnvironment(p.RoomEnvironment);
         SeatList.SelectedIndex = Math.Clamp(p.RoomSeat, Profile.SeatFront, Profile.SeatCount - 1);
         ListenAudioCheck.IsChecked = p.ListenAudio;
         MusicVisualsCheck.IsChecked = p.MusicVisuals;
@@ -379,7 +379,7 @@ public partial class MainWindow : Window
             RoomReflections = (int)Math.Round(ReflectSlider.Value),
             RoomLight = (int)Math.Round(LightSlider.Value),
             RoomLightColor = SelectedLightColour(),
-            RoomEnvironment = Math.Clamp(EnvironmentList.SelectedIndex, 0, Profile.EnvironmentCount - 1),
+            RoomEnvironment = ChosenEnvironment,
             RoomSeat = Math.Clamp(SeatList.SelectedIndex, Profile.SeatFront, Profile.SeatCount - 1),
             ListenAudio = ListenAudioCheck.IsChecked == true,
             MusicVisuals = MusicVisualsCheck.IsChecked == true,
@@ -422,6 +422,14 @@ public partial class MainWindow : Window
     }
     // An environment picked while the room is off turns the room on at a fresh install's level,
     // so that the choice shows straight away; the room itself (index 0) never does.
+    // The list shows the gaming room, the newest number, first; the others follow in their order.
+    private static int EnvironmentAt(int index) => index == 0 ? Profile.EnvironmentStudio : Math.Clamp(index - 1, 0, Profile.EnvironmentCount - 2);
+    private static int EnvironmentIndex(int environment) => environment == Profile.EnvironmentStudio ? 0 : environment + 1;
+    private int ChosenEnvironment
+    {
+        get => EnvironmentList == null ? Profile.EnvironmentRoom : EnvironmentAt(EnvironmentList.SelectedIndex);
+        set => EnvironmentList.SelectedIndex = EnvironmentIndex(value);
+    }
     private void EnvironmentChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ready || loading || EnvironmentList == null || RoomSlider == null)
@@ -429,10 +437,10 @@ public partial class MainWindow : Window
             SettingsChanged(sender, e);
             return;
         }
-        int env = EnvironmentList.SelectedIndex;
+        int env = ChosenEnvironment;
         System.Diagnostics.Debug.WriteLine($"[Room] environment {env}, room {RoomSlider.Value:F0} %");
         // (Between two other environments a room at 0 is dim, not off, and stays as it is.)
-        int before = e.RemovedItems.Count > 0 ? EnvironmentList.Items.IndexOf(e.RemovedItems[0]) : Profile.EnvironmentRoom;
+        int before = e.RemovedItems.Count > 0 ? EnvironmentAt(EnvironmentList.Items.IndexOf(e.RemovedItems[0])) : Profile.EnvironmentRoom;
         if (env > Profile.EnvironmentRoom && env != Profile.EnvironmentNone && before is Profile.EnvironmentRoom or Profile.EnvironmentNone && Math.Round(RoomSlider.Value) == 0 && FollowCheck.IsChecked != true)
         {
             RoomSlider.Value = Profile.NewInstallRoom;
@@ -466,7 +474,7 @@ public partial class MainWindow : Window
             DistanceValue.Text = seated ? Loc.Format("ValueSeatDistance", ViewDistance()) : Loc.Format("ValueMetres", DistanceSlider.Value);
         }
         bool follows = FollowCheck.IsChecked == true;
-        int env = EnvironmentList == null ? Profile.EnvironmentRoom : Math.Clamp(EnvironmentList.SelectedIndex, 0, Profile.EnvironmentCount - 1);
+        int env = ChosenEnvironment;
         RoomSlider.IsEnabled = !follows && env != Profile.EnvironmentNone;
         int room = (int)Math.Round(RoomSlider.Value);
         bool shown = Profile.RoomShown(env, room);
@@ -488,7 +496,7 @@ public partial class MainWindow : Window
             SeatRow.Visibility = Profile.HasSeats(env) ? Visibility.Visible : Visibility.Collapsed;
             SeatList.IsEnabled = !follows;
             SeatValue.Text = follows ? Loc.Get("NeedsFixedScreen") : !shown ? Loc.Get("NeedsRoom") :
-                Loc.Format("SeatDistance", Profile.SeatDistance(EnvironmentList?.SelectedIndex ?? Profile.EnvironmentRoom, SeatList.SelectedIndex));
+                Loc.Format("SeatDistance", Profile.SeatDistance(ChosenEnvironment, SeatList.SelectedIndex));
         }
         bool look = withRoom && env == Profile.EnvironmentRoom, lit = withRoom;
         string lookResting = withRoom ? Loc.Get("NeedsRoomEnvironment") : resting;
@@ -527,11 +535,11 @@ public partial class MainWindow : Window
     // The theatre is in use (it needs the room and the fixed screen): the seat, not the
     // Distance slider, sets the screen's distance.
     private bool Seated => FollowCheck?.IsChecked != true &&
-                           Profile.HasSeats(EnvironmentList?.SelectedIndex ?? Profile.EnvironmentRoom);
+                           Profile.HasSeats(ChosenEnvironment);
 
     // The screen's distance the engine will use: the seat's in the theatre, else the slider's.
     private double ViewDistance() => Seated && SeatList != null
-        ? Profile.SeatDistance(EnvironmentList?.SelectedIndex ?? Profile.EnvironmentRoom, SeatList.SelectedIndex)
+        ? Profile.SeatDistance(ChosenEnvironment, SeatList.SelectedIndex)
         : DistanceSlider?.Value ?? 0;
 
     private void DrawPreview()
@@ -1795,9 +1803,9 @@ public partial class MainWindow : Window
         var newInstall = new ProfileStore(freshRoot);
         var freshStart = newInstall.BaseSettings();
         if (freshStart.Room != Profile.NewInstallRoom || freshStart.RoomGlass != Profile.NewInstallRoomGlass ||
-            freshStart.RoomReflections != Profile.NewInstallRoomReflections || freshStart.RoomLight != Profile.NewInstallRoomLight ||
+            freshStart.RoomReflections != Profile.NewInstallRoomReflections || freshStart.RoomLight != Profile.LuxuryRoomLight || freshStart.RoomEnvironment != Profile.EnvironmentStudio ||
             freshStart.RoomLightColor != Profile.DefaultRoomLightColor)
-            throw new Exception("A newInstall install must start with the room set up (20 / 14 / 15 / 15, warm light)");
+            throw new Exception("A newInstall install must start with the gaming room set up (20 / 14 / 15 / 60, warm light)");
         var plain = new Profile();
         if (freshStart.FuseModels != plain.FuseModels || freshStart.DepthGpu != plain.DepthGpu || freshStart.ScreenCurve != plain.ScreenCurve ||
             freshStart.Ambilight != plain.Ambilight || freshStart.DelayToDepth != plain.DelayToDepth || freshStart.Width != plain.Width)
@@ -1906,17 +1914,17 @@ public partial class MainWindow : Window
         // The environment: the room by default; another one rests Glass and Reflections (the
         // room's own); picking one with the room off turns the
         // room on; it rests with the room while the screen follows the head; it is saved.
-        if (EnvironmentList.SelectedIndex != Profile.EnvironmentRoom || ReadProfile().RoomEnvironment != Profile.EnvironmentRoom || !EnvironmentList.IsEnabled ||
+        if (ChosenEnvironment != Profile.EnvironmentRoom || ReadProfile().RoomEnvironment != Profile.EnvironmentRoom || !EnvironmentList.IsEnabled ||
             EnvironmentList.Items.Count != Profile.EnvironmentCount)
             throw new Exception("The environment must default to the room, with the others to choose from");
-        if (((ComboBoxItem)EnvironmentList.Items[Profile.EnvironmentCinema]).Visibility != Visibility.Collapsed ||
-            ((ComboBoxItem)EnvironmentList.Items[Profile.EnvironmentTheatre]).Visibility != Visibility.Visible ||
+        if (((ComboBoxItem)EnvironmentList.Items[EnvironmentIndex(Profile.EnvironmentCinema)]).Visibility != Visibility.Collapsed ||
+            ((ComboBoxItem)EnvironmentList.Items[EnvironmentIndex(Profile.EnvironmentTheatre)]).Visibility != Visibility.Visible ||
             Profile.ShownEnvironment(Profile.EnvironmentCinema) != Profile.EnvironmentTheatre || Profile.ShownEnvironment(Profile.EnvironmentLounge) != Profile.EnvironmentLounge ||
             Profile.ShownEnvironment(Profile.EnvironmentCount) != Profile.EnvironmentRoom || Profile.ShownEnvironment(-1) != Profile.EnvironmentRoom)
             throw new Exception("The seatless cinema must be hidden from the list, a profile saved with it shown as the cinema with seats");
         RoomSlider.Value = 0;
         if (EnvironmentValue.Text != Loc.Get("NeedsRoom")) throw new Exception("The environment must say it needs the room while the room is off");
-        EnvironmentList.SelectedIndex = Profile.EnvironmentTheatre;
+        ChosenEnvironment = Profile.EnvironmentTheatre;
         if (Math.Round(RoomSlider.Value) != Profile.NewInstallRoom || ReadProfile().RoomEnvironment != Profile.EnvironmentTheatre || EnvironmentValue.Text != "")
             throw new Exception("Picking the cinema with seats with the room off must turn the room on and be saved");
         GlassSlider.Value = 30;
@@ -1924,50 +1932,65 @@ public partial class MainWindow : Window
             !LightSlider.IsEnabled || ReadProfile().RoomGlass != 30)
             throw new Exception("In the cinema with seats glass and reflections rest (keeping their values) and the room light is available");
         LightSlider.Value = 35;
-        EnvironmentList.SelectedIndex = Profile.EnvironmentLounge;
+        ChosenEnvironment = Profile.EnvironmentLounge;
         if (!LightSlider.IsEnabled || !LightColourList.IsEnabled || GlassSlider.IsEnabled || ReadProfile().RoomEnvironment != Profile.EnvironmentLounge)
             throw new Exception("The lounge has the room light and its colour, not glass");
         foreach (int cinemaEnvironment in new[] { Profile.EnvironmentTheatre, Profile.EnvironmentStarship })
         {
-            EnvironmentList.SelectedIndex = cinemaEnvironment;
+            ChosenEnvironment = cinemaEnvironment;
             if (ReadProfile().RoomEnvironment != cinemaEnvironment || SeatRow.Visibility != Visibility.Visible || !Seated || DistanceSlider.IsEnabled || !LightSlider.IsEnabled || GlassSlider.IsEnabled)
                 throw new Exception("The futuristic cinemas must have real seating, seat-based distance and adjustable lighting");
         }
         // The halls: their own seats, and their lights come on with them unless the light was set by hand.
-        foreach (int hall in new[] { Profile.EnvironmentLuxury, Profile.EnvironmentHell, Profile.EnvironmentFuture, Profile.EnvironmentHeaven, Profile.EnvironmentOpenAir, Profile.EnvironmentMoon, Profile.EnvironmentDungeon, Profile.EnvironmentCyberpunk, Profile.EnvironmentXeno, Profile.EnvironmentWaifu, Profile.EnvironmentDeco, Profile.EnvironmentGothic, Profile.EnvironmentTemplar, Profile.EnvironmentPatriot, Profile.EnvironmentLunar, Profile.EnvironmentSamurai, Profile.EnvironmentCrystal })
+        foreach (int hall in new[] { Profile.EnvironmentLuxury, Profile.EnvironmentHell, Profile.EnvironmentFuture, Profile.EnvironmentHeaven, Profile.EnvironmentOpenAir, Profile.EnvironmentMoon, Profile.EnvironmentDungeon, Profile.EnvironmentCyberpunk, Profile.EnvironmentXeno, Profile.EnvironmentWaifu, Profile.EnvironmentDeco, Profile.EnvironmentGothic, Profile.EnvironmentTemplar, Profile.EnvironmentPatriot, Profile.EnvironmentLunar, Profile.EnvironmentSamurai, Profile.EnvironmentCrystal, Profile.EnvironmentStarship })
         {
-            EnvironmentList.SelectedIndex = Profile.EnvironmentStarship;
+            ChosenEnvironment = Profile.EnvironmentTheatre;
             LightSlider.Value = 0;
-            EnvironmentList.SelectedIndex = hall;
+            ChosenEnvironment = hall;
             if (!Profile.IsHall(hall) || ReadProfile().RoomEnvironment != hall || SeatRow.Visibility != Visibility.Visible || !Seated || DistanceSlider.IsEnabled || !LightSlider.IsEnabled || GlassSlider.IsEnabled ||
                 DistanceValue.Text != Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(hall, SeatList.SelectedIndex)) || ReadProfile().RoomLight != Profile.LuxuryRoomLight)
                 throw new Exception("A hall must have its own seats and distance, and turn its lights up from off");
-            EnvironmentList.SelectedIndex = Profile.EnvironmentStarship;
+            ChosenEnvironment = Profile.EnvironmentTheatre;
             LightSlider.Value = 35;
-            EnvironmentList.SelectedIndex = hall;
+            ChosenEnvironment = hall;
             if (ReadProfile().RoomLight != 35) throw new Exception("A hall must keep a room light set by hand");
         }
+        // The gaming room: a hall without rows - the Distance slider is its own - first in the list, engine number 22.
+        ChosenEnvironment = Profile.EnvironmentTheatre;
+        LightSlider.Value = 0;
+        ChosenEnvironment = Profile.EnvironmentStudio;
+        if (EnvironmentList.SelectedIndex != 0 || !Profile.IsHall(Profile.EnvironmentStudio) || Profile.HasSeats(Profile.EnvironmentStudio) || SeatRow.Visibility == Visibility.Visible || Seated || !DistanceSlider.IsEnabled ||
+            !LightSlider.IsEnabled || GlassSlider.IsEnabled || ReadProfile().RoomEnvironment != Profile.EnvironmentStudio || ReadProfile().RoomLight != Profile.LuxuryRoomLight || !ReadProfile().Valid() ||
+            !new Profile { RoomEnvironment = Profile.EnvironmentStudio }.Control(0, 0, false).TrimEnd().EndsWith(" 22 1 0 0 255 12 100 40 1 100 1 0"))
+            throw new Exception("The gaming room must be first, keep the Distance slider, turn its lights up and reach the engine as 22");
+        // The lounge likewise: its sofa is where the Distance slider puts it.
+        ChosenEnvironment = Profile.EnvironmentTheatre;
+        LightSlider.Value = 0;
+        ChosenEnvironment = Profile.EnvironmentLounge;
+        if (!Profile.IsHall(Profile.EnvironmentLounge) || Profile.HasSeats(Profile.EnvironmentLounge) || SeatRow.Visibility == Visibility.Visible || !DistanceSlider.IsEnabled || ReadProfile().RoomLight != Profile.LuxuryRoomLight)
+            throw new Exception("The lounge must keep the Distance slider and turn its lights up");
+        ChosenEnvironment = Profile.EnvironmentHeaven;
         // At Room 0 another environment stays, at its dimmest, with its lights; "Screen only" is the way to no room.
         RoomSlider.Value = 0;
         if (!Seated || !LightSlider.IsEnabled || RoomValue.Text != Loc.Format("ValuePercent", 0) || EnvironmentValue.Text != "" || ReadProfile().Room != 0)
             throw new Exception("An environment must stay, dimmed, with the room slider at 0");
-        EnvironmentList.SelectedIndex = Profile.EnvironmentHeaven;
+        ChosenEnvironment = Profile.EnvironmentHeaven;
         if (RoomSlider.Value != 0) throw new Exception("Moving between environments must keep the room slider at 0");
         RoomSlider.Value = 45;
-        EnvironmentList.SelectedIndex = Profile.EnvironmentNone;
+        ChosenEnvironment = Profile.EnvironmentNone;
         var alone = ReadProfile();
         if (RoomSlider.IsEnabled || LightSlider.IsEnabled || RoomValue.Text != Loc.Get("ValueOff") || EnvironmentValue.Text != "" || SeatRow.Visibility == Visibility.Visible || !DistanceSlider.IsEnabled ||
             !alone.Valid() || alone.RoomEnvironment != Profile.EnvironmentNone || alone.Room != 45 ||
             new Profile { Room = 45, RoomEnvironment = Profile.EnvironmentNone }.Control(0, 0, false) != new Profile().Control(0, 0, false))
             throw new Exception("Screen only must rest the room, keeping its settings, and ask the engine for none");
-        EnvironmentList.SelectedIndex = Profile.EnvironmentLounge;
+        ChosenEnvironment = Profile.EnvironmentLounge;
         if (RoomSlider.Value != 45 || !RoomSlider.IsEnabled) throw new Exception("The room must come back as it was after Screen only");
         FollowCheck.IsChecked = true;
         if (EnvironmentList.IsEnabled || EnvironmentValue.Text != Loc.Get("NeedsFixedScreen") || ReadProfile().RoomEnvironment != Profile.EnvironmentLounge)
             throw new Exception("The environment must rest, keeping its choice, while the screen follows the head");
         FollowCheck.IsChecked = false;
         RoomSlider.Value = 0;
-        EnvironmentList.SelectedIndex = Profile.EnvironmentRoom;
+        ChosenEnvironment = Profile.EnvironmentRoom;
         if (RoomSlider.Value != 0 || GlassSlider.IsEnabled || GlassValue.Text != Loc.Get("NeedsRoom"))
             throw new Exception("Picking the room must not turn the room on");
         // The theatre: the seat appears with it and sets the distance, the Distance slider rests
@@ -1975,7 +1998,7 @@ public partial class MainWindow : Window
         RoomSlider.Value = 45;
         double keptDistance = DistanceSlider.Value;
         if (SeatRow.Visibility == Visibility.Visible) throw new Exception("The seat must only show in the cinema with seats");
-        EnvironmentList.SelectedIndex = Profile.EnvironmentTheatre;
+        ChosenEnvironment = Profile.EnvironmentTheatre;
         if (SeatRow.Visibility != Visibility.Visible || SeatList.SelectedIndex != Profile.SeatMiddle || DistanceSlider.IsEnabled ||
             DistanceValue.Text != Loc.Format("ValueSeatDistance", (double)Profile.SeatDistance(Profile.EnvironmentTheatre, Profile.SeatMiddle)) ||
             ReadProfile().RoomEnvironment != Profile.EnvironmentTheatre || ReadProfile().Distance != keptDistance || !LightSlider.IsEnabled || GlassSlider.IsEnabled)
@@ -1993,22 +2016,22 @@ public partial class MainWindow : Window
         if (!DistanceSlider.IsEnabled || SeatList.IsEnabled || SeatValue.Text != Loc.Get("NeedsFixedScreen") || DistanceValue.Text != Loc.Format("ValueMetres", DistanceSlider.Value))
             throw new Exception("Following the head, the seat rests and the Distance slider is back");
         FollowCheck.IsChecked = false;
-        EnvironmentList.SelectedIndex = Profile.EnvironmentLounge;
+        ChosenEnvironment = Profile.EnvironmentLounge;
         if (SeatRow.Visibility == Visibility.Visible || !DistanceSlider.IsEnabled || DistanceSlider.Value != keptDistance || ReadProfile().RoomSeat != Profile.SeatRear)
             throw new Exception("Another environment hides the seat (keeping it) and gives the Distance slider back at its value");
         SeatList.SelectedIndex = Profile.SeatMiddle;
         RoomSlider.Value = 0;
-        EnvironmentList.SelectedIndex = Profile.EnvironmentRoom;
+        ChosenEnvironment = Profile.EnvironmentRoom;
         var envSaved = ReadProfile();
         envSaved.RoomEnvironment = Profile.EnvironmentOpenAir;
         PutProfile(envSaved);
-        if (EnvironmentList.SelectedIndex != Profile.EnvironmentOpenAir || RoomSlider.Value != 0) throw new Exception("A profile's environment must be put back as it is");
+        if (ChosenEnvironment != Profile.EnvironmentOpenAir || RoomSlider.Value != 0) throw new Exception("A profile's environment must be put back as it is");
         envSaved.RoomEnvironment = Profile.EnvironmentCinema;
         PutProfile(envSaved);
-        if (EnvironmentList.SelectedIndex != Profile.EnvironmentTheatre || ReadProfile().RoomEnvironment != Profile.EnvironmentTheatre)
+        if (ChosenEnvironment != Profile.EnvironmentTheatre || ReadProfile().RoomEnvironment != Profile.EnvironmentTheatre)
             throw new Exception("A profile saved with the seatless cinema must open in the cinema with seats");
         PutProfile(one);
-        if (EnvironmentList.SelectedIndex != Profile.EnvironmentRoom) throw new Exception("Loading another profile must put back its environment");
+        if (ChosenEnvironment != Profile.EnvironmentRoom) throw new Exception("Loading another profile must put back its environment");
         if (AmbiStrengthSlider.Value != 85 || AmbiStrengthSlider.IsEnabled) throw new Exception("Glow strength should default to 85 % and follow the ambilight checkbox");
         AmbilightCheck.IsChecked = true;
         if (!AmbiStrengthSlider.IsEnabled) throw new Exception("Glow strength must be adjustable with the ambilight on");

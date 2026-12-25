@@ -1132,17 +1132,18 @@ public:
     }
 
     void Append(const XrCompositionLayerBaseHeader** layers, uint32_t& count,
-        uint32_t compositedPanels = 0) const
+        uint32_t compositedPanels = 0, bool roomDrawsPanels = false) const
     {
         if (!uploaded) return;
+        roomDrawsPanels = roomDrawsPanels && panelAtlas;
         std::vector<int> order;
         for (int s = 0; s <= vrxmenu::MaxSnapshots; ++s)
             if (PanelVisible(s))
                 order.push_back(s);
         std::sort(order.begin(),order.end(),[&](int a, int b) { return surfaces[a].distance > surfaces[b].distance; });
-        if (compositedPanels == 0 && !order.empty() && body.valid && count < 16)
+        if (compositedPanels == 0 && !roomDrawsPanels && !order.empty() && body.valid && count < 16)
             layers[count++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&body.layer);
-        for (int s : order) if ((compositedPanels & (1u << s)) == 0 && count < 16)
+        for (int s : order) if (vrxmenu::PanelNeedsLayer(roomDrawsPanels,!surfaces[s].frameless,(compositedPanels & (1u << s)) != 0) && count < 16)
             layers[count++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&surfaces[s].layer);
         if (pointerHit && count < 16) layers[count++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&cursor);
         if (screenPointerHit && count < 16) layers[count++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&screenCursor);

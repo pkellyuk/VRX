@@ -23,6 +23,7 @@
 #include "room_xeno_shader.h"
 #include "room_waifu_shader.h"
 #include "room_salon_shader.h"
+#include "room_studio_shader.h"
 #include <d3d12.h>
 #include <condition_variable>
 #include <memory>
@@ -555,8 +556,8 @@ inline std::vector<LuxuryShader> LuxuryShaders()
     // The salons: one text, a Look each.
     for (int theme = lux::ThemeDeco; theme < lux::Themes; theme++)
     {
-        const std::string sky = AirHlsl(theme) + kSalonAirHlsl + SalonLook(theme) + kSkyHlsl + kSalonHlsl, name = "salon-" + std::to_string(theme);
-        all.push_back({ name + "-ps.hlsl", ThemedShader("SALON 1\n#define SKYLIT", sky.c_str(), kSalonMaterialsHlsl), "ps_5_0" });
+        const std::string sky = AirHlsl(theme) + kSalonAirHlsl + SalonLook(theme) + kSkyHlsl + (theme == lux::ThemeStudio ? kStudioHlsl : kSalonHlsl), name = "salon-" + std::to_string(theme);
+        all.push_back({ name + "-ps.hlsl", ThemedShader("SALON 1\n#define SKYLIT", sky.c_str(), theme == lux::ThemeStudio ? kStudioMaterialsHlsl : kSalonMaterialsHlsl), "ps_5_0" });
         all.push_back({ name + "-light-ps.hlsl", std::string("#define SALON 1\n#define SKYLIT 1\n") + kLuxuryHlsl + sky + kSalonLightMain, "ps_5_0" });
     }
     return all;
@@ -633,7 +634,7 @@ public:
         keep_.push_back(up);
         return true;
     }
-    bool Texture(const std::vector<std::vector<uint8_t>>* layers, DXGI_FORMAT f, ComPtr<ID3D12Resource>& out) { return Texture(layers, TexLayers, kTexSize, kTexSize, f, out); }
+    bool Texture(const std::vector<std::vector<uint8_t>>* layers, DXGI_FORMAT f, ComPtr<ID3D12Resource>& out) { const UINT n = (UINT)std::lround(std::sqrt((double)layers[0][0].size() / 4)); return Texture(layers, TexLayers, n, n, f, out); }
     bool Picture(const std::vector<std::vector<uint8_t>>& levels, UINT w, UINT h, DXGI_FORMAT f, ComPtr<ID3D12Resource>& out) { return Texture(&levels, 1, w, h, f, out); }
     bool Texture(const std::vector<std::vector<uint8_t>>* layers, UINT slices, UINT wide, UINT tall, DXGI_FORMAT f, ComPtr<ID3D12Resource>& out)
     {
@@ -727,6 +728,7 @@ inline std::shared_ptr<LuxuryScene> UploadLuxuryHall(ID3D12Device* device, const
     else
     {
         lux::Textures tex;
+        if (theme == lux::ThemeStudio) cache = nullptr;     // (nothing worth keeping)
         if (!cache || !cache->LoadTextures(theme, tex))
         {
             if (!lux::DrawTextures(tex, theme, cancel)) { log("UploadLuxuryHall: stopped"); return nullptr; }
@@ -860,7 +862,7 @@ private:
             try
             {
                 kept = cache.Load(*hall, raw);
-                if (kept || BakeLuxuryHall(*hall, 64, &cancel_, log, raw)) scene = UploadLuxuryHall(device, raw, last.get(), &cache, &cancel_, log);
+                if (kept || BakeLuxuryHall(*hall, hall->theme == lux::ThemeStudio ? 32 : 64, &cancel_, log, raw)) scene = UploadLuxuryHall(device, raw, last.get(), &cache, &cancel_, log);
                 if (scene)
                 {
                     scene->seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
@@ -1254,6 +1256,13 @@ public:
                 {
                     const lux::Mirrors a = lux::MirrorsOf(q);
                     memcpy(c.flames, a.v, sizeof(a.v));
+                    if (q.theme == lux::ThemeStudio)
+                    {
+                        // The light's colour is the neon's: light blue by default. Its LEDs stay white.
+                        const bool own2 = std::fabs(f.lamp[0] - kDefaultLamp[0]) + std::fabs(f.lamp[1] - kDefaultLamp[1]) + std::fabs(f.lamp[2] - kDefaultLamp[2]) < 0.02f;
+                        const float blue[3] = { 0.10f, 0.56f, 1.0f };
+                        for (int k = 0; k < 3; k++) { c.flames[3][k] = own2 ? blue[k] : f.lamp[k]; c.lampColour[k] = f.level > 0 ? f.level * kGlobeRadiance : 0.0f; }
+                    }
                 }
                 if (q.theme == lux::ThemeWaifu)
                 {
@@ -1296,7 +1305,7 @@ public:
             if (f.level > 0 || lux::Skylit(s.hall.theme))
             {
                 if (s.lightCount && lightPso_[s.hall.theme]) { cl->SetPipelineState(lightPso_[s.hall.theme].Get()); cl->DrawIndexedInstanced(s.lightCount, 1, s.indexCount, 0, 0); }
-                cl->SetPipelineState(s.hall.hell ? firePso_.Get() : s.hall.theme == lux::ThemeDungeon ? dungeonFirePso_.Get() : (lux::Skylit(s.hall.theme) ? nextGlarePso_.Get() : glarePso_.Get()));
+                cl->SetPipelineState(s.hall.hell ? firePso_.Get() : (s.hall.theme == lux::ThemeDungeon || s.hall.theme == lux::ThemeLounge) ? dungeonFirePso_.Get() : (lux::Skylit(s.hall.theme) ? nextGlarePso_.Get() : glarePso_.Get()));
                 cl->DrawInstanced(6 * (lampCount + 2 * flameCount + emberCount), 1, 0, 0);
             }
 

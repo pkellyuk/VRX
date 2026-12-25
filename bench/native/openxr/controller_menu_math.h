@@ -315,6 +315,13 @@ struct ScreenWheel
     }
 };
 
+// Whether a panel needs a compositor layer of its own (its quad, and for a framed one the
+// casings' layer over the whole view). Not when the room's picture has it. A framed panel that
+// opened after the room was drawn waits for the next frame, which draws it: the casings' layer,
+// sent for that single frame, is seen as a flash of the whole view.
+inline bool PanelNeedsLayer(bool roomDrawsPanels, bool framed, bool inPicture)
+{ return !inPicture && !(roomDrawsPanels && framed); }
+
 // A thin white compositor quad along the ray, billboarded towards the viewer.
 inline XrPosef Beam(XrPosef ray, float distance, XrVector3f eye)
 {

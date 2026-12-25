@@ -230,10 +230,10 @@ Opaque origins and unknown permission flags are not granted. Windows privacy set
 still apply. Browser smoke tests use Chromium's synthetic media devices and cover real
 media and notification callbacks without opening a real microphone or camera.
 
-## Browser-based game help prototype
+## Browser-based content help prototype
 
-The floating settings action grid includes **Help with this game**. On first use,
-choose a provider and allow screenshot sharing in **Game help settings** (also
+The floating settings action grid includes **Help with this content**. On first use,
+choose a provider and allow screenshot sharing in **Content help settings** (also
 accessible from the main floating settings page). Google AI Mode is the default;
 Google Lens, Microsoft Copilot and Google Gemini are the other choices. These are
 fixed, major-provider destinations rather than user-supplied upload URLs.
@@ -242,13 +242,14 @@ Once allowed, pressing Help requests one fresh image from the existing native sc
 capture pipeline. Capture serials in snapshot metadata correlate that image with the
 request, avoiding confusion with ordinary snapshots. VRX encodes a JPEG at up to 1920
 pixels on its longest edge, automatically attaches it through the provider's regular
-browser upload control, fills a question asking for scene-specific help and useful
-guide links, then submits. There is no file picker, new local model or paid API key.
+browser upload control, fills a question that suits what is on the screen (a film
+or show: what it is, who is in it and what is happening; a game: a hint and guide links;
+anything else: what it is), without major spoilers, then submits. There is no file picker, new local model or paid API key.
 The source is the current VRX screen image, which can include desktop content when
 that is the selected VRX source. It excludes VRX's compositor panels.
 
 Screenshot sharing is opt-in, remembered independently per provider in
-`%LOCALAPPDATA%/VRX/game-help.json`, and can be revoked in Game help settings. It is
+`%LOCALAPPDATA%/VRX/game-help.json`, and can be revoked in Content help settings. It is
 separate from website microphone/camera grants. Attachment injection checks the
 approved HTTPS destination in both the application and the receiving document; login
 pages, unrelated redirects and lookalike domains do not receive the image. Image

@@ -1,6 +1,6 @@
-VRX 1.8.5.2 - Windows x64
+VRX 1.8.6 - Windows x64
 
-Install with VRX-Setup-1.8.5.2.exe, or extract the complete portable ZIP and run
+Install with VRX-Setup-1.8.6.exe, or extract the complete portable ZIP and run
 VRX.Desktop.exe. Keep the engine and model folders with the desktop application.
 The .NET desktop runtime, native dependencies and depth model are included.
 No Python, development checkout or separate .NET installation is required.
@@ -118,7 +118,8 @@ The floating keyboard has voice input, using Windows speech recognition on this 
 language) and the microphone you choose. The floating panels have nine themes and a
 background transparency setting.
 
-"Help with this game" (floating browser, optional) sends one picture of the current
+"Help with this content" (films, shows, games or anything else on the screen; floating
+browser, optional) sends one picture of the current
 VRX screen and a question to the service you choose - Google AI Mode (default), Google
 Lens, Microsoft Copilot or Google Gemini - and shows the answer in the browser.
 Nothing is shared until you allow it for that service, and you can stop sharing at

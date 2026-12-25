@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <map>
 #include <thread>
 #include <unordered_map>
 #include <vector>
@@ -153,8 +154,8 @@ static const float kAlbedo[MaterialCount][3] = {
     { .016f, .012f, .030f }, { .40f, .22f, .24f }, { .05f, .02f, .03f }, { .50f, .10f, .24f }, { .62f, .16f, .30f }, { .10f, .07f, .09f }, { 0, 0, 0 },
     { .10f, .08f, .07f }, { .30f, .24f, .18f }, { 0, 0, 0 } };
 // The same for Hell, whose hall gives some of the theatre's materials another look.
-enum Theme { ThemeLuxury = 0, ThemeHell = 1, ThemeNext = 2, ThemeHeaven = 3, ThemeBarn = 4, ThemeMoon = 5, ThemeDungeon = 6, ThemeNeon = 7, ThemeXeno = 8, ThemeWaifu = 9, ThemeDeco = 10, ThemeGothic = 11, ThemeTemplar = 12, ThemePatriot = 13, ThemeLunar = 14, ThemeSamurai = 15, ThemeCrystal = 16, Themes = 17 };
-inline int ThemeOf(int env) { return env == kRoomEnvHell ? ThemeHell : env == kRoomEnvFuture ? ThemeNext : env == kRoomEnvHeaven ? ThemeHeaven : env == kRoomEnvOpenAir ? ThemeBarn : env == kRoomEnvMoon ? ThemeMoon : env == kRoomEnvDungeon ? ThemeDungeon : env == kRoomEnvCyberpunk ? ThemeNeon : env == kRoomEnvXeno ? ThemeXeno : env >= kRoomEnvWaifu && env <= kRoomEnvCrystal ? ThemeWaifu + (env - kRoomEnvWaifu) : ThemeLuxury; }
+enum Theme { ThemeLuxury = 0, ThemeHell = 1, ThemeNext = 2, ThemeHeaven = 3, ThemeBarn = 4, ThemeMoon = 5, ThemeDungeon = 6, ThemeNeon = 7, ThemeXeno = 8, ThemeWaifu = 9, ThemeDeco = 10, ThemeGothic = 11, ThemeTemplar = 12, ThemePatriot = 13, ThemeLunar = 14, ThemeSamurai = 15, ThemeCrystal = 16, ThemeStudio = 17, ThemeLounge = 18, ThemeStarship = 19, Themes = 20 };
+inline int ThemeOf(int env) { return env == kRoomEnvStarship ? ThemeStarship : env == kRoomEnvLounge ? ThemeLounge : env == kRoomEnvHell ? ThemeHell : env == kRoomEnvFuture ? ThemeNext : env == kRoomEnvHeaven ? ThemeHeaven : env == kRoomEnvOpenAir ? ThemeBarn : env == kRoomEnvMoon ? ThemeMoon : env == kRoomEnvDungeon ? ThemeDungeon : env == kRoomEnvCyberpunk ? ThemeNeon : env == kRoomEnvXeno ? ThemeXeno : env >= kRoomEnvWaifu && env <= kRoomEnvStudio ? ThemeWaifu + (env - kRoomEnvWaifu) : ThemeLuxury; }
 inline bool Skylit(int theme) { return theme >= ThemeNext; }        // a sky outside, and lights of its own colours
 // What a hall has outside: the sky's colours by direction (its shader is given the same, AirHlsl), and its sun.
 struct Air
@@ -196,7 +197,10 @@ inline const Air& AirOf(int theme)
         { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.60f, 0.30f }, { 0.10f, 0.22f, 1.0f }, { 0, 0, 0 }, 1.6f },
         { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.62f, 0.28f }, { 1.0f, 0.11f, 0.045f }, { 0, 0, 0 }, 1.6f },
         { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.56f, 0.22f }, { 1.0f, 0.56f, 0.22f }, { 0, 0, 0 }, 1.6f },
-        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 0.72f, 0.60f, 1.0f }, { 1.0f, 0.66f, 0.36f }, { 0, 0, 0 }, 1.6f } };
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 0.72f, 0.60f, 1.0f }, { 1.0f, 0.66f, 0.36f }, { 0, 0, 0 }, 1.6f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1, 1, 1 }, { 1, 1, 1 }, { 0, 0, 0 }, 0.0f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.56f, 0.23f }, { 1.0f, 0.56f, 0.23f }, { 0, 0, 0 }, 0.0f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.46f, 0.08f }, { 1.0f, 0.46f, 0.08f }, { 0, 0, 0 }, 1.0f } };
     return air[Skylit(theme) ? theme - ThemeNext : 0];
 }
 inline V3 SunOf(const Air& a) { return V3(-std::sin(a.az) * std::cos(a.el), std::sin(a.el), -std::cos(a.az) * std::cos(a.el)); }
@@ -280,6 +284,7 @@ struct Hall
 {
     bool valid = false, hell = false, next = false;
     int theme = 0;                      // Theme; hell and next say the same
+    int rows = kRows;                   // of recliners, on their terraces (the studio: none)
     float W = 0, H = 0, sag = 0;        // the screen, and how far its edges come forward
     Cylinder cyl;
     float hw = 0;                       // the side walls at x = -hw and +hw
@@ -303,7 +308,7 @@ struct Hall
     float FloorAt(float x, float z) const
     {
         float y = floor;
-        for (int k = 0; k < kRows; k++) if (z >= Edge(k, x)) y = t0 + (float)k * riser;
+        for (int k = 0; k < rows; k++) if (z >= Edge(k, x)) y = t0 + (float)k * riser;
         return y;
     }
     // The vault: a flattened barrel along the hall, cut by a lunette over every side bay.
@@ -381,6 +386,13 @@ inline bool MakeHall(const Room& r, float W, float H, const Cylinder& cyl, Hall&
     for (int side = -1; side <= 1; side += 2)
         for (int k = 1; k < h.bays; k++)
             h.coves.push_back({ V3((float)side * (h.hw - 0.17f), h.cornice + 0.09f, h.zF + (float)k * h.bay) });
+    if (h.theme == ThemeStudio)
+    {
+        // (Its screen hangs on the wall; a curved one stands out from it at its ends.)
+        h.rows = 0; h.zF = -0.07f; h.cornice = h.apex = r.yC; h.pitch = 1.0f; h.riser = 0;
+        h.bay = (h.zB - h.zF) / (float)h.bays; h.arch = 0.5f * h.bay - 0.40f;
+    }
+    if (h.theme == ThemeLounge) { h.rows = 0; h.zF = -0.09f; h.pitch = 1.0f; h.riser = 0; h.bays = std::max(3, (int)std::lround((h.zB - h.zF) / 1.75f)); h.bay = (h.zB - h.zF) / (float)h.bays; h.arch = 0.5f; }
     h.valid = h.zB - h.zF > 4.0f && h.arch > 0.3f;
     if (!h.valid) return false;
     if (h.hell) HellLayout(h);
@@ -1473,7 +1485,7 @@ inline bool BuildMesh(const Hall& h, Mesh& out)
     else if (h.theme == ThemeWaifu) BuildWaifu(b, h);
     else if (Salon(h.theme)) BuildSalon(b, h);
     else { BuildVault(b, h); BuildSides(b, h); BuildProscenium(b, h); BuildFloor(b, h); }
-    for (int r = 0; r < kRows; r++) for (int c = 0; c < kSeatsPerRow; c++) BuildSeat(b, h, r, c);
+    for (int r = 0; r < h.rows; r++) for (int c = 0; c < kSeatsPerRow; c++) BuildSeat(b, h, r, c);
     if (h.theme == ThemeLuxury) BuildLamps(b, h);
     Weld(b.mesh);
     // The painted sky turns down to the front wall as one plaster cove: its normals meet halfway.
@@ -1729,7 +1741,7 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
                 if (!bvh.Trace(o, dir, 40.0f, hit, true)) { const V3 c = air.light * (air.sun * Dot(x.n, sun) / 3.0f); x.lamp += c; x.sky += c; }
             }
         // The hot edge under every step: a long thin light just over what it shines on.
-        for (int k = 0; h.theme && k < kRows; k++)
+        for (int k = 0; h.theme && k < h.rows; k++)
         {
             const float sx = Min(Max(x.p.x, -h.hw + beside), h.hw - beside), y = h.t0 + (float)k * h.riser - 0.045f;
             const V3 to = V3(sx, y, h.Edge(k, sx) - 0.012f) - o;
@@ -1738,7 +1750,7 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
             x.lamp += hot * (kHotEdge * cs / d);
         }
         // And the glowing line let into every tread.
-        for (int k = 0; h.theme && k < kRows; k++)
+        for (int k = 0; h.theme && k < h.rows; k++)
         {
             const float sx = Min(Max(x.p.x, -h.hw + beside), h.hw - beside), y = h.t0 + (float)k * h.riser;
             const V3 to = V3(sx, y + 0.012f, h.Edge(k, sx) + kInlay) - o;
@@ -2147,6 +2159,7 @@ inline bool HasVista(int theme);
 inline bool DrawVista(std::vector<std::vector<uint8_t>>& out, int theme, const std::atomic<bool>* cancel);
 
 inline void SalonTextures(int theme, Texel (*&carpet)(float, float), Texel (*&art)(float, float), const float*& tile, const float*& relief);
+inline int TextureSize(int theme) { return theme == ThemeStudio ? 1 : kTexSize; }     // (the studio has no pictures)
 inline bool DrawTextures(Textures& out, int theme, const std::atomic<bool>* cancel = nullptr)
 {
     typedef Texel (*Draw)(float, float);
@@ -2167,7 +2180,7 @@ inline bool DrawTextures(Textures& out, int theme, const std::atomic<bool>* canc
     if (HasVista(theme) && !DrawVista(out.vista, theme, cancel)) return false;
     for (int layer = 0; layer < TexLayers; layer++)
     {
-        int n = kTexSize;
+        int n = TextureSize(theme);
         std::vector<Texel> level((size_t)n * n);
         Progress() = 0.74f + 0.22f * (float)layer / (float)TexLayers;
         ParallelFor(n, 8, [&](int y)
@@ -2278,5 +2291,8 @@ inline void Pack(const Mesh& m, std::vector<GpuVertex>& out)
 #include "room_patriot.h"
 #include "room_orient.h"
 #include "room_crystal.h"
+#include "room_studio.h"
+#include "room_lounge.h"
+#include "room_starship.h"
 #include "room_salons.h"
 #include "room_vista.h"

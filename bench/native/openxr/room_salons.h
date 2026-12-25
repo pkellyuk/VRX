@@ -25,7 +25,10 @@ inline const SalonRoom& RoomOf(int theme)
         { PatriotLook, PatriotLayout, BuildPatriot, PatriotSeat, PatriotGlows, PatriotMirrors, PatriotTray, PatriotCarpetTexel, ParchmentTexel },
         { LunarLook, LunarLayout, BuildLunar, LunarSeat, LunarGlows, LunarMirrors, LunarTray, LunarCarpetTexel, PagodaTexel },
         { SamuraiLook, SamuraiLayout, BuildSamurai, SamuraiSeat, SamuraiGlows, SamuraiMirrors, SamuraiTray, SamuraiCarpetTexel, BambooTexel },
-        { CrystalLook, CrystalLayout, BuildCrystal, CrystalSeat, CrystalGlows, CrystalMirrors, NoTray, DecoCarpetTexel, DecoCarpetTexel } };
+        { CrystalLook, CrystalLayout, BuildCrystal, CrystalSeat, CrystalGlows, CrystalMirrors, NoTray, DecoCarpetTexel, DecoCarpetTexel },
+        { StudioLook, StudioLayout, BuildStudio, StudioSeat, StudioGlows, StudioMirrors, NoTray, PlainTexel, PlainTexel },
+        { LoungeLook, LoungeLayout, BuildLounge, LoungeSeat, LoungeGlows, LoungeMirrors, LoungeTray, PlainTexel, PlainTexel },
+        { StarshipLook, StarshipLayout, BuildStarship, StarshipSeat, StarshipGlows, StarshipMirrors, NoTray, StarshipCarpetTexel, StarshipCarpetTexel } };
     return rooms[theme - ThemeDeco];
 }
 inline const Look& LookOf(int theme)
@@ -36,6 +39,8 @@ inline const Look& LookOf(int theme)
 inline V3 PaintAlbedo(int paint, int theme)
 {
     const Look& l = LookOf(theme); const Paint& p = l.paints[std::min((size_t)paint, l.paints.size() - 1)];
+    // (The studio's bake keeps two lights apart in lamp.x and lamp.z: it bounces them as grey.)
+    if (theme == ThemeStudio) { const float g = 0.3f * p.c.x + 0.55f * p.c.y + 0.15f * p.c.z + 0.4f * p.metal.x; return V3(g, g, g); }
     // (A layer's colour is multiplied in: what it is on the whole.)
     const V3 c = p.layer == 0 ? V3(.10f, .035f, .025f) : p.c;
     return p.finish == Veined ? p.c * 1.3f : c + p.metal * 0.45f;

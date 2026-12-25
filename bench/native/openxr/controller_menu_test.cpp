@@ -382,6 +382,10 @@ int main()
             assert(boxes[i][1] <= boxes[j][0] || boxes[j][1] <= boxes[i][0] || boxes[i][3] <= boxes[j][2] || boxes[j][3] <= boxes[i][2]);
     }
     // Mouse mode needs a fresh press and always balances a captured down.
+    // In a room, a panel that has just opened waits for the picture and brings no layer of its own.
+    assert(!PanelNeedsLayer(true,true,false) && !PanelNeedsLayer(true,true,true));
+    assert(PanelNeedsLayer(true,false,false));                                       // a caption is never in the picture
+    assert(PanelNeedsLayer(false,true,false) && PanelNeedsLayer(false,false,false)); // no room picture: layers
     ScreenWheel wheel;
     assert(wheel.Step(true,.2f,.05f)==0);
     int scrolled=0;

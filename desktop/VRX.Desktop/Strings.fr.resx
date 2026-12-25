@@ -335,10 +335,13 @@
     <value>Environnement</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Où se trouve l'écran. Salle (par défaut) : la salle simple, nette et calme, avec murs vitrés, reflets et une lumière à choisir plus bas. Cinéma dans la grange : une grange en bois ouverte au coucher du soleil, avec guirlandes lumineuses, lanternes, bottes de foin et fauteuils en cuir fauve face à un champ doré. Salon : un home cinéma - parquet en chêne avec tapis, murs lambrissés avec deux lampes de chaque côté, spots au plafond (tous éclairés par la lumière de la salle) et lattes de bois derrière l'écran. Cinéma avec sièges : une salle de cinéma avec des rangées de sièges en gradins autour de vous - rideaux de velours, cache noir autour de l'écran, moquette à motifs avec éclairage des marches le long des allées, et appliques murales éclairées par la lumière de la salle ; choisissez votre siège plus bas, ce qui fixe la distance de l'écran. Cinéma du donjon : une salle voûtée en pierre avec lustres, feux, bannières, gargouilles et rayons de lune par de hautes fenêtres. Enfer : un cinéma dans une caverne de roche sombre, avec des feux et des rivières de lave. Cinéma néon cyberpunk : bois sombre souligné de néons rouges et verts, lanternes en papier, bambous et une large fenêtre sur des nuages sous les étoiles. Cinéma spatial : sièges en gradins entre des cloisons métalliques, nervures lumineuses et hublots donnant sur les étoiles et une planète bleue. Salon du futur : un salon au-dessus des nuages, avec des lignes cyan lumineuses et une mer de nuages au couchant au-dehors. Paradis : marbre crème et or sous un anneau de ciel, avec un soleil radieux sur les nuages derrière les arches. Cinéma de la base lunaire : un cinéma dans une base sur la Lune, avec vue sur la Terre, une combinaison spatiale et des fauteuils noirs. Cinéma xéno : une salle biomécanique sombre faite de côtes, de câbles et de bocaux à spécimens, avec une créature endormie au-dessus de l'anneau du plafond. Cinéma waifu : néon rose, fleurs de cerisier, lanternes de papier et une figurine en kimono. Cinéma Art déco : marbre noir, éventails dorés et velours bordeaux. Cinéma gothique : voûtes de pierre sombre, verre rouge, gargouilles et bougies. Cinéma des Templiers : une salle de grès avec des chevaliers et des bannières blanches. Cinéma patriote : acajou, colonnes bleues, un aigle de bronze et un plafond étoilé. Cinéma du Nouvel An chinois : lanternes de soie, dragons dorés, fleurs de prunier et une tête de lion. Cinéma samouraï : bois et cloisons de papier, une armure, des sabres et un érable rouge. Cinéma de cristal : marbre violet, nervures dorées, quartz lumineux et un lustre de cristal. Home cinéma de luxe : une salle privée en noyer miel et damas rouge, avec un cadre de scène sculpté, des rangées de fauteuils inclinables en cuir rouge, des lampes globes et un plafond étoilé. Dans la grange, le donjon, l'enfer, le salon du futur, le paradis, la base lunaire, le cinéma néon, le cinéma xéno, les huit cinémas qui le suivent et le home cinéma de luxe, la lumière de la salle règle les lampes et les rangs sont à 4,6, 6,5 et 8,4 m de l'écran ; leur chargement prend quelques secondes. Chacun est éclairé par l'image comme la salle, et le curseur « Salle » règle la réflexion de ses surfaces. Écran seul : aucune salle, juste l'écran. En choisir un alors que la salle est désactivée active la salle. Incompatible avec « L'écran suit ma tête ». S'applique en direct ; enregistré par jeu.</value>
+    <value>Où se trouve l'écran. Salle gaming (par défaut) : une salle sombre et peu gourmande, avec une fine ligne de LED autour du plafond, des tubes néon bleu clair et un seul fauteuil gaming, le vôtre. Salle simple : la salle simple, nette et calme, avec murs vitrés, reflets et une lumière à choisir plus bas. Cinéma dans la grange : une grange en bois ouverte au coucher du soleil, avec guirlandes lumineuses, lanternes, bottes de foin et fauteuils en cuir fauve face à un champ doré. Salon : rideaux de velours et scène en bois autour de l'écran, cheminée de pierre, bibliothèque, bougies et plafond étoilé, vus d'un grand canapé d'angle. Cinéma avec sièges : une salle de cinéma avec des rangées de sièges en gradins autour de vous - rideaux de velours, cache noir autour de l'écran, moquette à motifs avec éclairage des marches le long des allées, et appliques murales éclairées par la lumière de la salle ; choisissez votre siège plus bas, ce qui fixe la distance de l'écran. Cinéma du donjon : une salle voûtée en pierre avec lustres, feux, bannières, gargouilles et rayons de lune par de hautes fenêtres. Enfer : un cinéma dans une caverne de roche sombre, avec des feux et des rivières de lave. Cinéma néon cyberpunk : bois sombre souligné de néons rouges et verts, lanternes en papier, bambous et une large fenêtre sur des nuages sous les étoiles. Cinéma spatial : une passerelle sous un grand anneau de lumière ambrée, avec des panneaux de commande, des fenêtres inclinées sur une planète bleue et des fauteuils inclinables en cuir. Salon du futur : un salon au-dessus des nuages, avec des lignes cyan lumineuses et une mer de nuages au couchant au-dehors. Paradis : marbre crème et or sous un anneau de ciel, avec un soleil radieux sur les nuages derrière les arches. Cinéma de la base lunaire : un cinéma dans une base sur la Lune, avec vue sur la Terre, une combinaison spatiale et des fauteuils noirs. Cinéma xéno : une salle biomécanique sombre faite de côtes, de câbles et de bocaux à spécimens, avec une créature endormie au-dessus de l'anneau du plafond. Cinéma waifu : néon rose, fleurs de cerisier, lanternes de papier et une figurine en kimono. Cinéma Art déco : marbre noir, éventails dorés et velours bordeaux. Cinéma gothique : voûtes de pierre sombre, verre rouge, gargouilles et bougies. Cinéma des Templiers : une salle de grès avec des chevaliers et des bannières blanches. Cinéma patriote : acajou, colonnes bleues, un aigle de bronze et un plafond étoilé. Cinéma du Nouvel An chinois : lanternes de soie, dragons dorés, fleurs de prunier et une tête de lion. Cinéma samouraï : bois et cloisons de papier, une armure, des sabres et un érable rouge. Cinéma de cristal : marbre violet, nervures dorées, quartz lumineux et un lustre de cristal. Home cinéma de luxe : une salle privée en noyer miel et damas rouge, avec un cadre de scène sculpté, des rangées de fauteuils inclinables en cuir rouge, des lampes globes et un plafond étoilé. Dans la salle gaming et le salon, vous êtes assis à la distance réglée par « Distance ». Dans la grange, le cinéma spatial, le donjon, l'enfer, le salon du futur, le paradis, la base lunaire, le cinéma néon, le cinéma xéno, les huit cinémas qui le suivent et le home cinéma de luxe, la lumière de la salle règle les lampes et les rangs sont à 4,6, 6,5 et 8,4 m de l'écran ; leur chargement prend quelques secondes. Chacun est éclairé par l'image comme la salle, et le curseur « Salle » règle la réflexion de ses surfaces. Écran seul : aucune salle, juste l'écran. En choisir un alors que la salle est désactivée active la salle. Incompatible avec « L'écran suit ma tête ». S'applique en direct ; enregistré par jeu.</value>
+  </data>
+  <data name="EnvironmentStudio" xml:space="preserve">
+    <value>Salle gaming (par défaut)</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
-    <value>Salle (par défaut)</value>
+    <value>Salle simple</value>
   </data>
   <data name="EnvironmentCinema" xml:space="preserve">
     <value>Cinéma</value>
@@ -1404,10 +1407,10 @@ Cette action est irréversible. Les jeux pas encore configurés partent toujours
     <value>Impossible de réinitialiser les autorisations enregistrées du site.</value>
   </data>
   <data name="GameHelpStart" xml:space="preserve">
-    <value>Aide pour ce jeu</value>
+    <value>Aide sur ce contenu</value>
   </data>
   <data name="GameHelpSettings" xml:space="preserve">
-    <value>Paramètres de l'aide au jeu</value>
+    <value>Paramètres de l'aide sur le contenu</value>
   </data>
   <data name="GameHelpSharingHint" xml:space="preserve">
     <value>Choisissez un service. L'aide sur l'écran actuel envoie une image de l'écran VRX et une question à ce service. Rien n'est partagé sans votre autorisation.</value>
@@ -1428,13 +1431,13 @@ Cette action est irréversible. Les jeux pas encore configurés partent toujours
     <value>Lancez une session VRX et activez les manettes pour capturer l'écran actuel.</value>
   </data>
   <data name="GameHelpCapturing" xml:space="preserve">
-    <value>Capture de l'écran VRX actuel pour l'aide au jeu…</value>
+    <value>Capture de l'écran VRX actuel pour l'aide…</value>
   </data>
   <data name="GameHelpCaptureFailed" xml:space="preserve">
-    <value>La capture d'écran n'a pas abouti. Relancez l'aide au jeu.</value>
+    <value>La capture d'écran n'a pas abouti. Veuillez réessayer.</value>
   </data>
   <data name="GameHelpImageTooLarge" xml:space="preserve">
-    <value>L'image d'aide au jeu est trop volumineuse pour être envoyée.</value>
+    <value>L'image de l'écran est trop volumineuse pour être envoyée.</value>
   </data>
   <data name="GameHelpRetry" xml:space="preserve">
     <value>Réessayer l'aide</value>
@@ -1449,7 +1452,7 @@ Cette action est irréversible. Les jeux pas encore configurés partent toujours
     <value>Ajout de l'écran actuel…</value>
   </data>
   <data name="GameHelpPreparingQuestion" xml:space="preserve">
-    <value>Préparation de la question d'aide au jeu…</value>
+    <value>Préparation de la question…</value>
   </data>
   <data name="GameHelpSearching" xml:space="preserve">
     <value>Question envoyée. Vous pouvez poser d'autres questions ici.</value>
@@ -1458,7 +1461,7 @@ Cette action est irréversible. Les jeux pas encore configurés partent toujours
     <value>Terminez la demande de consentement ou de connexion du site ; l'aide reprendra automatiquement.</value>
   </data>
   <data name="GameHelpNoConsent" xml:space="preserve">
-    <value>Le partage de captures d'écran est désactivé. Activez-le dans « Paramètres de l'aide au jeu ».</value>
+    <value>Le partage de captures d'écran est désactivé. Activez-le dans Paramètres de l'aide sur le contenu.</value>
   </data>
   <data name="GameHelpExistingDraft" xml:space="preserve">
     <value>Le site contient déjà un brouillon. Effacez-le, puis choisissez « Réessayer l'aide ».</value>
@@ -1467,7 +1470,7 @@ Cette action est irréversible. Les jeux pas encore configurés partent toujours
     <value>Le site n'est pas prêt. Terminez les demandes du site, puis choisissez « Réessayer l'aide ».</value>
   </data>
   <data name="GameHelpPrompt" xml:space="preserve">
-    <value>Identifiez le jeu et la scène exacte dans cette capture d'écran. Donnez-moi un indice utile sur ce qu'il faut faire ensuite, en évitant les spoilers majeurs, et incluez des liens vers des solutions ou des guides pertinents. Si vous ne parvenez pas à l'identifier avec certitude, posez-moi une question plutôt que de deviner.</value>
+    <value>Déterminez ce que montre cette capture d'écran : un film, une série, une vidéo, un jeu, une application ou autre chose. Donnez-en le titre et, si possible, la scène exacte. S'il s'agit d'un film, d'une série ou d'une vidéo, dites-moi brièvement de quoi il est question, qui y joue et ce qui se passe dans cette scène, avec des liens pour en savoir plus. S'il s'agit d'un jeu, donnez-moi un indice utile sur ce qu'il faut faire ensuite, avec des liens vers des solutions ou des guides pertinents. Dans les autres cas, expliquez ce qui est à l'écran et aidez-moi. Évitez les spoilers majeurs. Si vous ne parvenez pas à l'identifier avec certitude, posez-moi une question plutôt que de deviner.</value>
   </data>
   <data name="VrexUbuntu" xml:space="preserve"><value>Vrex Ubuntu</value></data>
   <data name="VrexModelSettings" xml:space="preserve"><value>Paramètres IA de Vrex…</value></data>

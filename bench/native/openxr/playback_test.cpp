@@ -823,10 +823,10 @@ static void TestDesktopControl()
           "v21 transports Future Room through live desktop settings");
     Check(ParseDesktopSettings(futurePrefix + "10 2 0 0 255 12 100 40 1 100 1 0", settings) && settings.env == kRoomEnvLuxury && settings.seat == 2,
           "v21 carries the luxury theatre and its seat");
-    for (int environment : { kRoomEnvHeaven, kRoomEnvMoon, kRoomEnvXeno, kRoomEnvWaifu, kRoomEnvPatriot, kRoomEnvCrystal })
+    for (int environment : { kRoomEnvHeaven, kRoomEnvMoon, kRoomEnvXeno, kRoomEnvWaifu, kRoomEnvPatriot, kRoomEnvCrystal, kRoomEnvStudio })
         Check(ParseDesktopSettings(futurePrefix + std::to_string(environment) + " 1 0 0 255 12 100 40 1 100 1 0", settings) && settings.env == environment,
               "v21 carries every modelled hall's number");
-    Check(!ParseDesktopSettings(futurePrefix + "22 1 0 0 255 12 100 40 1 100 1 0", settings), "v21 rejects unknown environment");
+    Check(!ParseDesktopSettings(futurePrefix + "23 1 0 0 255 12 100 40 1 100 1 0", settings), "v21 rejects unknown environment");
     for(const char* bad : {"4096 100 1 0", "1 301 1 0", "1 100 2 0", "1 100 1 2", "1 100 1", "1 100 1 0 1"})
         Check(!ParseDesktopSettings(layersPrefix+"0 0 255 12 100 40 "+bad,settings),"invalid v21 settings rejected");
     Check(!ParseDesktopSettings("VRX 20 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 4 1", settings), "v20 missing room life values rejected");
@@ -3227,28 +3227,13 @@ static void TestRoomEnvironments()
               "env: a hall's surfaces are plain until its mesh is built");
     }
 
-    // ---- the lounge: its rug in front of the viewer, two lamps a side wall
+    // ---- the lounge: a hall with a sofa where the Distance slider puts it, and no rows
     RoomInputs loungeIn = in;
     loungeIn.env = kRoomEnvLounge;
     Room lounge;
-    Check(BuildRoom(loungeIn, lounge) && lounge.env == kRoomEnvLounge, "env: the lounge builds");
-    Check(lounge.rugX1 - lounge.rugX0 == kRoomRugW && lounge.rugX0 < loungeIn.eye[0] && lounge.rugX1 > loungeIn.eye[0] &&
-          lounge.rugZ0 >= FrontDepth(lounge, lounge.rugX0) + kRoomRugClear - 1e-5f && lounge.rugZ1 <= lounge.zB - kRoomRugClear + 1e-5f &&
-          lounge.rugZ0 < loungeIn.eye[2] && lounge.rugZ1 > loungeIn.eye[2], "env: the lounge's rug lies under and in front of the viewer, clear of the walls");
-    {
-        RoomInputs curvedLounge = loungeIn;
-        Check(BuildCylinder(in.W, in.H, 3.0f, 1.0f, curvedLounge.cyl), "env: a curved screen for the lounge");
-        Room cl;
-        Check(BuildRoom(curvedLounge, cl) && cl.curved && cl.rugZ1 - cl.rugZ0 > 2.5f &&
-              cl.rugZ0 >= std::fmax(FrontDepth(cl, cl.rugX0), FrontDepth(cl, cl.rugX1)) + kRoomRugClear - 1e-5f,
-              "env: behind a curved screen the rug keeps clear of the front behind it, not of its far ends");
-    }
-    RoomLook loungeLook = roomLook;
-    loungeLook.env = kRoomEnvLounge;
-    const RoomShading sLounge = MakeRoomShading(lounge, 40, 0, A, loungeLook);
-    const RoomConstants rcLounge = MakeRoomConstants(lounge, sLounge, layout, view, 1920, 1080, 1.0f);
-    Check(rcLounge.env == (uint32_t)kRoomEnvLounge && std::fabs(rcLounge.sconcePitch - 0.5f * (lounge.zB - lounge.zSide)) < 1e-6f &&
-          rcLounge.rugX0 == lounge.rugX0 && rcLounge.rugZ1 == lounge.rugZ1 && sLounge.lightOn, "env: the lounge's two lamps a wall, its rug and its room light");
+    Check(BuildRoom(loungeIn, lounge) && lounge.env == kRoomEnvLounge && RoomIsHall(kRoomEnvLounge) && RoomSitsFree(kRoomEnvLounge) && !RoomHasSeats(kRoomEnvLounge), "env: the lounge builds, a hall without rows");
+    Check(lounge.standsZ0 == loungeIn.eye[2] && lounge.standsT0 == loungeIn.eye[1] - kRoomLoungeEye && lounge.yF <= lounge.standsT0 && lounge.yF <= -0.5f * in.H - 0.29f &&
+          lounge.zB >= loungeIn.eye[2] + kRoomLoungeBehind && lounge.X >= 0.5f * in.W + kRoomLoungeBeside && lounge.yC >= lounge.standsT0 + kRoomLoungeHeight, "env: the lounge's sofa is under the viewer, with room round it");
     RoomLook unknown;
     unknown.env = kRoomEnvCount;
     Check(MakeRoomShading(lounge, 40, 0, A, unknown).env == kRoomEnvRoom, "env: an unknown environment is the room");
@@ -3311,13 +3296,6 @@ static void TestRoomEnvironments()
         float Lm[3] = { 0.2f, 0.1f, 0.05f };
         Check(RoomEnvSurface(rcCinema, kFaceFront, u, v, o, dm, Dx, Dy, Lm, &info) && info.envPart == kRoomPartMask &&
               std::fabs(Lm[0] - 0.2f * kRoomMaskLevel) < 2e-5f, "env: the cinema's masking beside the screen");
-        // The lounge's floor in the middle of the rug: the rug's field colour over the oak's.
-        const float rx = 0.5f * (rcLounge.rugX0 + rcLounge.rugX1), rz = 0.5f * (rcLounge.rugZ0 + rcLounge.rugZ1);
-        const float dr[3] = { rx - o[0], rcLounge.yF - o[1], rz - o[2] };
-        float Lr[3] = { 0.2f, 0.1f, 0.05f };
-        Check(RoomEnvSurface(rcLounge, kFaceFloor, 0.5f, 0.5f, o, dr, Dx, Dy, Lr, &info) && info.envPart == kRoomPartRug &&
-              std::fabs(Lr[0] - 0.2f * kRoomRugField[0] / rcLounge.tint[kFaceFloor][0]) < 1e-6f &&
-              std::fabs(Lr[2] - 0.05f * kRoomRugField[2] / rcLounge.tint[kFaceFloor][2]) < 1e-6f, "env: the lounge's rug");
     }
 }
 
@@ -3335,27 +3313,16 @@ static bool TraceStands(const RoomStands& s, const float o[3], const float d[3],
 
 static void TestRoomThemes()
 {
-    RoomInputs lightingInput; lightingInput.W=5.7f; lightingInput.H=3.20625f; lightingInput.eye[2]=3.2f; lightingInput.env=kRoomEnvStarship;
+    RoomInputs lightingInput; lightingInput.W=5.7f; lightingInput.H=3.20625f; lightingInput.eye[2]=3.2f; lightingInput.env=kRoomEnvTheatre;
     Room lightingRoom; Check(BuildRoom(lightingInput,lightingRoom),"decorative-light test room builds");
     RoomEmitterLayout lightingLayout; RoomView lightingView; lightingView.W=lightingInput.W; lightingView.H=lightingInput.H;
     auto gainAt=[&](int roomLevel,int lightLevel) {
-        RoomLook look; look.env=kRoomEnvStarship; look.light=lightLevel;
+        RoomLook look; look.env=kRoomEnvTheatre; look.light=lightLevel;
         auto shading=MakeRoomShading(lightingRoom,roomLevel,0,lightingInput.W*lightingInput.H,look);
         return RoomDecorationGain(MakeRoomConstants(lightingRoom,shading,lightingLayout,lightingView,1920,1080,1));
     };
     Check(gainAt(40,0)==0 && gainAt(0,100)==0 && std::fabs(gainAt(40,50)-4*gainAt(40,25))<1e-6f && gainAt(80,50)>gainAt(20,50),
         "decorative lights turn off and follow both Room and unsaturated Room light levels");
-    for(int env : {kRoomEnvStarship})
-    {
-        float dark[3]{},low[3]{},high[3]{};
-        auto sample=[&](float gain,float* c) {
-            FutureSurface(kFaceLeft,.84f,.91f,0,.005f,.005f,1,.1f,.5f,gain,c[0],c[1],c[2]);
-        };
-        sample(0,dark); sample(.01f,low); sample(.25f,high);
-        std::fprintf(stderr,"theme dimming %d: dark %.8f, low %.8f, high %.8f\n",env,dark[0]+dark[1]+dark[2],low[0]+low[1]+low[2],high[0]+high[1]+high[2]);
-        Check(dark[0]==0 && dark[1]==0 && dark[2]==0 && high[0]+high[1]+high[2]>low[0]+low[1]+low[2],
-            "theme fittings have no fixed brightness floor and respond to dimming");
-    }
 }
 
 // The luxury theatre (room_luxury.h; its hall is tested by room_luxury_test): its three rows,
@@ -3363,7 +3330,7 @@ static void TestRoomThemes()
 static void TestRoomLuxury()
 {
     const float distances[3] = { 4.6f, 6.5f, 8.4f };
-    for (int hall : { kRoomEnvLuxury, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon, kRoomEnvCyberpunk, kRoomEnvXeno, kRoomEnvWaifu, kRoomEnvDeco, kRoomEnvGothic, kRoomEnvTemplar, kRoomEnvPatriot, kRoomEnvLunar, kRoomEnvSamurai, kRoomEnvCrystal }) for (int seat = 0; seat < 3; seat++)
+    for (int hall : { kRoomEnvLuxury, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon, kRoomEnvCyberpunk, kRoomEnvXeno, kRoomEnvWaifu, kRoomEnvDeco, kRoomEnvGothic, kRoomEnvTemplar, kRoomEnvPatriot, kRoomEnvLunar, kRoomEnvSamurai, kRoomEnvCrystal, kRoomEnvStarship }) for (int seat = 0; seat < 3; seat++)
     {
         RoomTheatre own, theatre, same;
         Check(RoomIsHall(hall) && RoomHasSeats(hall) && RoomTheatreSeat(hall, seat, own) && std::fabs(own.distance - distances[seat]) < 1e-5f && own.rows == kRoomLuxuryRows && own.viewerRow == seat,
@@ -3383,26 +3350,6 @@ static void TestRoomLuxury()
 
 static void TestRoomTheatre()
 {
-    for (int environment : {kRoomEnvStarship})
-    {
-        RoomInputs input; input.W=5.7f; input.H=3.20625f; input.eye[2]=7.5f; input.env=environment;
-        Room room; Check(BuildRoom(input,room) && RoomHasSeats(environment) && room.standsRows>0 && MakeRoomStands(room).rows==room.standsRows,
-            "future cinemas build actual tiered seats");
-        bool finite=true; int details[5]{};
-        for(int face=0;face<6;face++) for(int y=0;y<70;y++) for(int x=0;x<80;x++)
-        {
-            float r=.1f,g=.1f,b=.1f;
-            int part=FutureSurface(face,-4.0f+float(x)*.1f,float(y)*.06f,0,.005f,.005f,1,.1f,.5f,1,r,g,b);
-            finite=finite && std::isfinite(r) && std::isfinite(g) && std::isfinite(b) && r>=0 && g>=0 && b>=0;
-            if(part>0 && part<5) ++details[part];
-        }
-        Check(finite && details[1]>0 && details[2]>0 && details[4]>0,
-            "future cinema materials draw finite panels, neon and space viewports");
-    }
-    float r1=0,g1=0,b1=0,r2=0,g2=0,b2=0;
-    FutureSurface(kFaceLeft,0,1.95f,0,.005f,.005f,1,.1f,.5f,1,r1,g1,b1);
-    FutureSurface(kFaceLeft,.1f,1.95f,0,.005f,.005f,1,.1f,.5f,1,r2,g2,b2);
-    Check(r1==r2 && g1==g2 && b1==b2,"space beyond the viewport follows ray direction rather than the surface point");
     // ---- the layout: rows a metre apart from 0.8 to 2 screen widths, the seat's distance
     {
         RoomTheatre front, middle, rear, tiny, big, odd;

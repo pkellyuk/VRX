@@ -335,10 +335,13 @@
     <value>Entorno</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Dónde está la pantalla. Sala (predeterminada): la sala sencilla, limpia y tranquila, con paredes de cristal, reflejos y una luz que eliges más abajo. Cine en el granero: un granero de madera abierto al atardecer, con guirnaldas de luces, faroles, balas de heno y butacas de cuero marrón frente a un campo dorado. Salón: un cine en casa, con suelo de roble y alfombra, paredes con paneles y dos lámparas a cada lado, focos en el techo (todos iluminados por la luz de la sala) y listones de madera detrás de la pantalla. Cine con butacas: un cine con filas escalonadas de butacas a tu alrededor, cortinas de terciopelo, marco negro alrededor de la pantalla, moqueta estampada con luces de escalón en los pasillos y apliques en las paredes iluminados por la luz de la sala; elige tu butaca más abajo, lo que fija a qué distancia está la pantalla. Cine de la mazmorra: una sala de piedra abovedada con lámparas de araña, fuegos, estandartes, gárgolas y rayos de luna por ventanales altos. Infierno: un cine en una caverna de roca oscura con fuegos y ríos de lava. Cine neón cyberpunk: madera oscura perfilada con neón rojo y verde, farolillos de papel, bambú y un ventanal sobre nubes a la luz de las estrellas. Cine de nave espacial: butacas escalonadas entre mamparos metálicos, costillas iluminadas y ventanales con estrellas y un planeta azul. Sala del futuro: un salón sobre las nubes, con líneas cian brillantes y un mar de nubes al atardecer al otro lado. Cielo: mármol crema y oro bajo un anillo de cielo, con un sol radiante sobre las nubes tras los arcos. Cine de la base lunar: un cine en una base de la Luna, con vistas a la Tierra, un traje espacial y butacas negras. Cine xeno: una sala biomecánica oscura de costillas, cables y frascos con especímenes, con una criatura dormida sobre el anillo del techo. Cine waifu: neón rosa, flores de cerezo, farolillos de papel y una figura en kimono. Cine art déco: mármol negro, abanicos dorados y terciopelo burdeos. Cine gótico: bóvedas de piedra oscura, vidrio rojo, gárgolas y velas. Cine de los templarios: una sala de arenisca con caballeros y estandartes blancos. Cine patriota: caoba, columnas azules, un águila de bronce y un techo de estrellas. Cine del Año Nuevo chino: farolillos de seda, dragones dorados, flores de ciruelo y una cabeza de león. Cine samurái: madera y biombos de papel, una armadura, espadas y un arce rojo. Cine de cristal: mármol violeta, nervios dorados, cuarzo luminoso y una lámpara de cristal. Cine privado de lujo: una sala privada de nogal color miel y damasco rojo, con embocadura tallada, filas de butacas reclinables de cuero rojo, lámparas de globo y un techo estrellado. En el granero, la mazmorra, el infierno, la sala del futuro, el cielo, la base lunar, el cine neón, el cine xeno, los ocho cines que le siguen y el cine de lujo, la luz de la sala regula las lámparas y las filas están a 4,6, 6,5 y 8,4 m de la pantalla; tardan unos segundos en cargarse. Todos se iluminan con la imagen igual que la sala, y el control "Sala" fija cuánto reflejan sus superficies. Solo pantalla: sin sala, solo la pantalla. Elegir uno con la sala desactivada activa la sala. No disponible con "La pantalla sigue mi cabeza". Se aplica al momento; se guarda por juego.</value>
+    <value>Dónde está la pantalla. Sala gaming (predeterminada): una sala oscura que exige poco al equipo, con una fina línea LED alrededor del techo, tubos de neón azul claro y una sola silla gaming, la tuya. Sala sencilla: la sala sencilla, limpia y tranquila, con paredes de cristal, reflejos y una luz que eliges más abajo. Cine en el granero: un granero de madera abierto al atardecer, con guirnaldas de luces, faroles, balas de heno y butacas de cuero marrón frente a un campo dorado. Salón: cortinas de terciopelo y un escenario de madera alrededor de la pantalla, una chimenea de piedra, estanterías, velas y un techo estrellado, vistos desde un gran sofá esquinero. Cine con butacas: un cine con filas escalonadas de butacas a tu alrededor, cortinas de terciopelo, marco negro alrededor de la pantalla, moqueta estampada con luces de escalón en los pasillos y apliques en las paredes iluminados por la luz de la sala; elige tu butaca más abajo, lo que fija a qué distancia está la pantalla. Cine de la mazmorra: una sala de piedra abovedada con lámparas de araña, fuegos, estandartes, gárgolas y rayos de luna por ventanales altos. Infierno: un cine en una caverna de roca oscura con fuegos y ríos de lava. Cine neón cyberpunk: madera oscura perfilada con neón rojo y verde, farolillos de papel, bambú y un ventanal sobre nubes a la luz de las estrellas. Cine de nave espacial: un puente de mando bajo un gran anillo de luz ámbar, con paneles de control, ventanales inclinados hacia un planeta azul y butacas reclinables de cuero. Sala del futuro: un salón sobre las nubes, con líneas cian brillantes y un mar de nubes al atardecer al otro lado. Cielo: mármol crema y oro bajo un anillo de cielo, con un sol radiante sobre las nubes tras los arcos. Cine de la base lunar: un cine en una base de la Luna, con vistas a la Tierra, un traje espacial y butacas negras. Cine xeno: una sala biomecánica oscura de costillas, cables y frascos con especímenes, con una criatura dormida sobre el anillo del techo. Cine waifu: neón rosa, flores de cerezo, farolillos de papel y una figura en kimono. Cine art déco: mármol negro, abanicos dorados y terciopelo burdeos. Cine gótico: bóvedas de piedra oscura, vidrio rojo, gárgolas y velas. Cine de los templarios: una sala de arenisca con caballeros y estandartes blancos. Cine patriota: caoba, columnas azules, un águila de bronce y un techo de estrellas. Cine del Año Nuevo chino: farolillos de seda, dragones dorados, flores de ciruelo y una cabeza de león. Cine samurái: madera y biombos de papel, una armadura, espadas y un arce rojo. Cine de cristal: mármol violeta, nervios dorados, cuarzo luminoso y una lámpara de cristal. Cine privado de lujo: una sala privada de nogal color miel y damasco rojo, con embocadura tallada, filas de butacas reclinables de cuero rojo, lámparas de globo y un techo estrellado. En la sala gaming y en el salón te sientas donde indique "Distancia". En el granero, la nave espacial, la mazmorra, el infierno, la sala del futuro, el cielo, la base lunar, el cine neón, el cine xeno, los ocho cines que le siguen y el cine de lujo, la luz de la sala regula las lámparas y las filas están a 4,6, 6,5 y 8,4 m de la pantalla; tardan unos segundos en cargarse. Todos se iluminan con la imagen igual que la sala, y el control "Sala" fija cuánto reflejan sus superficies. Solo pantalla: sin sala, solo la pantalla. Elegir uno con la sala desactivada activa la sala. No disponible con "La pantalla sigue mi cabeza". Se aplica al momento; se guarda por juego.</value>
+  </data>
+  <data name="EnvironmentStudio" xml:space="preserve">
+    <value>Sala gaming (predeterminada)</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
-    <value>Sala (predeterminada)</value>
+    <value>Sala sencilla</value>
   </data>
   <data name="EnvironmentCinema" xml:space="preserve">
     <value>Cine</value>
@@ -1404,10 +1407,10 @@ No se puede deshacer. Los juegos que aún no has configurado siguen partiendo de
     <value>No se pudieron restablecer los permisos guardados del sitio.</value>
   </data>
   <data name="GameHelpStart" xml:space="preserve">
-    <value>Ayuda con este juego</value>
+    <value>Ayuda con este contenido</value>
   </data>
   <data name="GameHelpSettings" xml:space="preserve">
-    <value>Ajustes de ayuda del juego</value>
+    <value>Ajustes de ayuda con el contenido</value>
   </data>
   <data name="GameHelpSharingHint" xml:space="preserve">
     <value>Elige un servicio. Pedir ayuda con la pantalla actual envía una imagen de la pantalla de VRX y una pregunta a ese servicio. No se comparte nada hasta que lo permitas.</value>
@@ -1428,13 +1431,13 @@ No se puede deshacer. Los juegos que aún no has configurado siguen partiendo de
     <value>Inicia una sesión de VRX y activa los mandos para capturar la pantalla actual.</value>
   </data>
   <data name="GameHelpCapturing" xml:space="preserve">
-    <value>Capturando la pantalla actual de VRX para la ayuda del juego…</value>
+    <value>Capturando la pantalla actual de VRX para la ayuda…</value>
   </data>
   <data name="GameHelpCaptureFailed" xml:space="preserve">
-    <value>La captura de pantalla no se completó. Vuelve a pedir ayuda del juego.</value>
+    <value>La captura de pantalla no se completó. Inténtalo de nuevo.</value>
   </data>
   <data name="GameHelpImageTooLarge" xml:space="preserve">
-    <value>La imagen de la ayuda del juego es demasiado grande para subirla.</value>
+    <value>La imagen de la pantalla es demasiado grande para subirla.</value>
   </data>
   <data name="GameHelpRetry" xml:space="preserve">
     <value>Reintentar ayuda</value>
@@ -1449,7 +1452,7 @@ No se puede deshacer. Los juegos que aún no has configurado siguen partiendo de
     <value>Adjuntando la pantalla actual…</value>
   </data>
   <data name="GameHelpPreparingQuestion" xml:space="preserve">
-    <value>Preparando la pregunta de ayuda del juego…</value>
+    <value>Preparando la pregunta…</value>
   </data>
   <data name="GameHelpSearching" xml:space="preserve">
     <value>Pregunta enviada. Puedes hacer más preguntas aquí.</value>
@@ -1458,7 +1461,7 @@ No se puede deshacer. Los juegos que aún no has configurado siguen partiendo de
     <value>Completa el aviso de consentimiento o de inicio de sesión del sitio; la ayuda continuará automáticamente.</value>
   </data>
   <data name="GameHelpNoConsent" xml:space="preserve">
-    <value>Compartir capturas está desactivado. Actívalo en "Ajustes de ayuda del juego".</value>
+    <value>El uso compartido de capturas está desactivado. Actívalo en Ajustes de ayuda con el contenido.</value>
   </data>
   <data name="GameHelpExistingDraft" xml:space="preserve">
     <value>El sitio ya tiene un borrador. Bórralo y luego elige "Reintentar ayuda".</value>
@@ -1467,7 +1470,7 @@ No se puede deshacer. Los juegos que aún no has configurado siguen partiendo de
     <value>El sitio no está listo. Completa los avisos del sitio y luego elige "Reintentar ayuda".</value>
   </data>
   <data name="GameHelpPrompt" xml:space="preserve">
-    <value>Identifica el juego y la escena exacta de esta captura de pantalla. Dame una pista útil sobre qué hacer a continuación, sin spoilers importantes, e incluye enlaces a guías o tutoriales relevantes. Si no puedes identificarlo con seguridad, hazme una pregunta en lugar de adivinar.</value>
+    <value>Averigua qué muestra esta captura de pantalla: una película, una serie, un vídeo, un juego, una aplicación u otra cosa. Dime el título y, si puedes, la escena exacta. Si es una película, una serie o un vídeo, cuéntame brevemente de qué trata, quién sale y qué ocurre en esta escena, con enlaces para saber más. Si es un juego, dame una pista útil sobre qué hacer a continuación, con enlaces a guías o tutoriales relevantes. En cualquier otro caso, explica qué hay en pantalla y ayúdame con ello. Evita spoilers importantes. Si no puedes identificarlo con seguridad, hazme una pregunta en lugar de adivinar.</value>
   </data>
   <data name="VrexUbuntu" xml:space="preserve"><value>Vrex Ubuntu</value></data>
   <data name="VrexModelSettings" xml:space="preserve"><value>Ajustes de IA de Vrex…</value></data>

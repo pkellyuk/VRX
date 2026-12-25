@@ -138,7 +138,9 @@ static bool Make(Setup& s)
 {
     RoomTheatre t;
     if (!RoomTheatreSeat(s.env, s.seat, t)) return false;
-    s.eye[2] = t.distance;
+    // (The studio has no rows: near, usual and far take their place.)
+    s.eye[2] = !RoomSitsFree(s.env) ? t.distance : s.seat == kRoomSeatFront ? 1.6f : s.seat == kRoomSeatRear ? 8.0f : 4.3f;
+    t.distance = s.eye[2];
     if (s.curve > 0 && !BuildCylinder(s.W, s.H, t.distance, s.curve, s.cyl)) return false;
     RoomInputs in;
     in.W = s.W; in.H = s.H; in.env = s.env; in.seat = s.seat; in.cyl = s.cyl;
@@ -206,6 +208,9 @@ int main(int argc, char** argv)
         else if (a == "--lunar") env = kRoomEnvLunar;
         else if (a == "--samurai") env = kRoomEnvSamurai;
         else if (a == "--crystal") env = kRoomEnvCrystal;
+        else if (a == "--studio") env = kRoomEnvStudio;
+        else if (a == "--lounge") env = kRoomEnvLounge;
+        else if (a == "--starship") env = kRoomEnvStarship;
         else if (a == "--colour" && i + 1 < argc) colour = (uint32_t)strtoul(argv[++i], nullptr, 16);
         else if (a == "--look" && i + 7 < argc) { std::array<float, 7> v; for (float& x : v) x = (float)atof(argv[++i]); looks.push_back(v); }    // from x y z towards x y z, and how wide
         else if (a == "--loader") loaderOnly = true;     // the loader with its cache alone: a visit, the other seats ahead, coming back

@@ -22,8 +22,8 @@ picture the rows are steeper, so that the recliners in front never hide its foot
 
 ## How it is built
 
-The room, the lounge and the cinemas are materials on the room's six faces. This one is a mesh of
-about 555,000 triangles, in three files (sixteen more halls are built the same way: [XHALLS.md](XHALLS.md)):
+The plain room and the cinema with seats are materials on the room's six faces. This one is a mesh of
+about 555,000 triangles, in three files (nineteen more halls are built the same way: [XHALLS.md](XHALLS.md)):
 
 - **`room_luxury.h`** (CPU, no graphics API): `MakeHall` sizes the hall from the `Room`,
   `BuildMesh` models it, `Bvh` traces rays through it, and the bake works out for every vertex

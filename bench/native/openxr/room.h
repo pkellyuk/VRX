@@ -142,11 +142,13 @@ static const float kRoomReflFootMax = 0.1f;     // the reflected screen's soft e
 // in the eye pass (RoomEnvSurface), all box-filtered over each pixel's footprint like the
 // finish. The room's Glass and Reflections belong to the room alone. The modelled halls
 // (RoomIsHall) are meshes with their own light and renderer: see below.
-static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvFuture = 9, kRoomEnvLuxury = 10, kRoomEnvHeaven = 11, kRoomEnvMoon = 12, kRoomEnvXeno = 13, kRoomEnvWaifu = 14, kRoomEnvDeco = 15, kRoomEnvGothic = 16, kRoomEnvTemplar = 17, kRoomEnvPatriot = 18, kRoomEnvLunar = 19, kRoomEnvSamurai = 20, kRoomEnvCrystal = 21, kRoomEnvCount = 22;
-static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship", "future-room", "luxury", "heaven", "moonbase", "xeno", "waifu", "deco", "gothic", "templar", "patriot", "lunar", "samurai", "crystal" };
+static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvFuture = 9, kRoomEnvLuxury = 10, kRoomEnvHeaven = 11, kRoomEnvMoon = 12, kRoomEnvXeno = 13, kRoomEnvWaifu = 14, kRoomEnvDeco = 15, kRoomEnvGothic = 16, kRoomEnvTemplar = 17, kRoomEnvPatriot = 18, kRoomEnvLunar = 19, kRoomEnvSamurai = 20, kRoomEnvCrystal = 21, kRoomEnvStudio = 22, kRoomEnvCount = 23;
+static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship", "future-room", "luxury", "heaven", "moonbase", "xeno", "waifu", "deco", "gothic", "templar", "patriot", "lunar", "samurai", "crystal", "studio" };
 // The environments that are modelled halls (room_luxury.h, room_hell.h, room_next.h), with their own rows of recliners.
-inline bool RoomIsHall(int environment) { return environment==kRoomEnvLuxury || environment==kRoomEnvHell || environment==kRoomEnvFuture || environment==kRoomEnvOpenAir || environment==kRoomEnvDungeon || environment==kRoomEnvHeaven || environment==kRoomEnvMoon || environment==kRoomEnvCyberpunk || environment==kRoomEnvXeno || (environment>=kRoomEnvWaifu && environment<=kRoomEnvCrystal); }
-inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || environment==kRoomEnvStarship || RoomIsHall(environment); }
+inline bool RoomIsHall(int environment) { return environment==kRoomEnvLuxury || environment==kRoomEnvLounge || environment==kRoomEnvStarship || environment==kRoomEnvHell || environment==kRoomEnvFuture || environment==kRoomEnvOpenAir || environment==kRoomEnvDungeon || environment==kRoomEnvHeaven || environment==kRoomEnvMoon || environment==kRoomEnvCyberpunk || environment==kRoomEnvXeno || (environment>=kRoomEnvWaifu && environment<=kRoomEnvStudio); }
+// The studio and the lounge are halls with one chair or sofa, where the Distance slider puts it: no rows, no seats to choose.
+inline bool RoomSitsFree(int environment) { return environment==kRoomEnvStudio || environment==kRoomEnvLounge; }
+inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || (RoomIsHall(environment) && !RoomSitsFree(environment)); }
 // Metres a hall's crown stands over the luxury theatre's: a cavern's stalactites, a dome's ring lamp,
 // a barn's trusses and a vault's chandeliers need the room.
 inline float RoomHallMore(int environment)
@@ -198,7 +200,9 @@ static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
     // samurai, likewise.
     { { .10f,.04f,.03f }, { .10f,.04f,.03f }, { .10f,.04f,.03f }, { .10f,.04f,.03f }, { .10f,.04f,.03f }, { .10f,.04f,.03f } },
     // crystal, likewise.
-    { { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f } }
+    { { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f } },
+    // the studio, likewise.
+    { { .10f,.11f,.13f }, { .10f,.11f,.13f }, { .10f,.11f,.13f }, { .04f,.04f,.05f }, { .06f,.07f,.08f }, { .10f,.11f,.13f } }
 };
 // THE THEATRE (xenvironments-cinema, XENV.md "Cinema with seats"): the cinema's walls round
 // tiered rows of seats, and you in one of them. Your seat - front, middle or rear - sets the
@@ -270,6 +274,10 @@ static const int kRoomLuxuryRows = 3;
 static const float kRoomLuxuryFront = 4.6f, kRoomLuxuryPitch = 1.9f, kRoomLuxuryRiser = 0.38f;
 static const float kRoomLuxurySlope = 0.28f, kRoomLuxuryRiserMore = 0.34f;   // the steepest view down to the picture's foot its riser clears; how much higher it may be
 static const float kRoomLuxuryHalfWidth = 4.6f, kRoomLuxuryBeside = 1.75f, kRoomLuxuryBehind = 1.75f;
+// The studio: its viewer's eyes over the chair's level, and the space beside the screen, over it and behind the viewer.
+static const float kRoomStudioEye = 1.22f, kRoomStudioBeside = 1.15f, kRoomStudioOver = 0.42f, kRoomStudioBehind = 2.3f, kRoomStudioHeight = 2.95f;
+// The lounge's, likewise: its sofa is lower and deeper, and wants more room round it.
+static const float kRoomLoungeEye = 1.15f, kRoomLoungeBeside = 1.50f, kRoomLoungeOver = 0.66f, kRoomLoungeBehind = 2.35f, kRoomLoungeHeight = 3.15f;
 static const float kRoomLuxuryBlock = 2.05f;    // its seats' centres lie within this much of the middle
 static const float kRoomBlockBelow = 1.0f;      // the rows' blocks reach this far below the floor (never seen)
 
@@ -331,22 +339,11 @@ static const float kRoomStepPitch = 1.0f;       // one every metre from the fron
 static const float kRoomStepW = 0.12f, kRoomStepD = 0.05f;              // this size,
 static const float kRoomStepL[3] = { 0.6f, 0.25f, 0.06f };              // this bright (amber, linear),
 static const float kRoomStepPool = 0.15f, kRoomStepPoolGain = 0.12f;    // with a pool this wide and bright
-// Sconces (cinema) and wall lamps (lounge): bodies on the side walls lit by the room light,
+// Sconces (cinema): bodies on the side walls lit by the room light,
 // each throwing a fan of its light on the wall (RoomSconce), as wide as kRoomHaloW0 + kRoomHaloW1
 // x the height from it.
 static const float kRoomHaloW0 = 0.08f, kRoomHaloW1 = 0.4f;
 static const float kRoomSconceOff = 0.6f;       // an unlit body: this much of the wall's light
-// Lounge: oak boards along the room, a rug in front of the viewer, wainscot panelling with a
-// dado rail and a skirting board, timber slats on the media wall, downlights in the ceiling.
-static const float kRoomBoardW = 0.18f, kRoomBoardL = 1.8f, kRoomSeamW = 0.004f, kRoomSeam = 0.45f;
-static const float kRoomBoardVar = 0.16f, kRoomGrainPitch = 0.019f, kRoomGrainAmp = 0.05f;
-static const float kRoomRugW = 3.0f, kRoomRugFront = 2.6f, kRoomRugBack = 0.6f, kRoomRugClear = 0.3f, kRoomRugBorder = 0.12f;
-static const float kRoomRugField[3] = { 0.55f, 0.22f, 0.18f }, kRoomRugEdge[3] = { 0.8f, 0.7f, 0.52f };   // relative albedo
-static const float kRoomSkirtH = 0.12f, kRoomDadoY = 0.9f, kRoomDadoW = 0.03f, kRoomDado = 1.12f;
-static const float kRoomGroovePitch = 0.5f, kRoomGrooveW = 0.008f, kRoomGroove = 0.35f;
-static const float kRoomSkirt[3] = { 1.0f, 0.98f, 0.95f };              // relative albedo
-static const float kRoomSlatPitch = 0.06f, kRoomSlatAmp = 0.35f;
-static const float kRoomDownR = 0.055f, kRoomDownTrim = 1.3f;          // downlights: radius, an unlit one's trim
 
 // ------------------------------------------------------------------- geometry
 struct RoomInputs
@@ -395,11 +392,8 @@ struct Room
     // each corner), the back wall's (at -X + k pitchBack), and the crossbar's height
     // (-1e9 when the room is too low for it, so that its bar covers nothing).
     float pitchSide = 0, pitchBack = 0, transomY = -1e9f;
-    // The environment it was built for (a hall's is larger: RoomInputs::env), and the
-    // lounge's rug on the floor: x in [rugX0, rugX1], z in [rugZ0, rugZ1] (all zero when the
-    // floor has no space for one).
+    // The environment it was built for (a hall's is larger: RoomInputs::env).
     int env = kRoomEnvRoom;
-    float rugX0 = 0, rugX1 = 0, rugZ0 = 0, rugZ1 = 0;
     // The theatre's stands (zero rows otherwise): row k's centre line at z = standsZ0 + k
     // standsPitch (the viewer's row through the head), its tread at y = standsT0 + k
     // standsRiser, its cell from half a pitch in front of the line to half a pitch behind (the
@@ -534,6 +528,30 @@ inline bool BuildRoom(const RoomInputs& in, Room& out)
         // The GPU marks a tile's seats in kRoomSeatBits bits: a wider block keeps its middle.
         while (r.seatCols * theatre.rows > kRoomSeatBits && r.seatCols > 1) { r.seatCols -= 2; r.seatJMin += 1; }
     }
+    if (r.env == kRoomEnvStudio)
+    {
+        // The studio (room_studio.h): the chair under the viewer, on the floor unless the screen
+        // reaches below it; as wide as the screen asks, and never short.
+        const float sag = in.cyl.curved ? in.cyl.radius * (1.0f - std::cos(in.cyl.halfWrap)) : 0.0f;
+        r.standsT0 = ey - kRoomStudioEye; r.standsZ0 = ez; r.seatX0 = ex;
+        r.X = std::fmax(std::fmax(0.5f * W + kRoomStudioBeside, 2.6f), std::fabs(ex) + 1.5f);
+        r.yF = std::fmin(r.standsT0, -0.5f * H - 0.12f);
+        if (r.standsT0 - r.yF < 0.03f) r.yF = r.standsT0;
+        r.yC = std::fmax(std::fmax(r.yF + kRoomStudioHeight, 0.5f * H + kRoomStudioOver), ey + 1.0f);
+        r.zB = std::fmax(ez + kRoomStudioBehind, sag + 4.8f);
+    }
+    if (r.env == kRoomEnvLounge)
+    {
+        // The lounge (room_lounge.h): the sofa under the viewer, on a floor of its own where the
+        // screen reaches below it, over a low stage.
+        const float sag = in.cyl.curved ? in.cyl.radius * (1.0f - std::cos(in.cyl.halfWrap)) : 0.0f;
+        r.standsT0 = ey - kRoomLoungeEye; r.standsZ0 = ez; r.seatX0 = ex;
+        r.X = std::fmax(std::fmax(0.5f * W + kRoomLoungeBeside, 3.3f), std::fabs(ex) + 2.9f);
+        r.yF = std::fmin(r.standsT0, -0.5f * H - 0.30f);
+        if (r.standsT0 - r.yF < 0.06f) r.yF = r.standsT0;
+        r.yC = std::fmax(std::fmax(r.standsT0 + kRoomLoungeHeight, 0.5f * H + kRoomLoungeOver), ey + 1.0f);
+        r.zB = std::fmax(ez + kRoomLoungeBehind, sag + 5.2f);
+    }
     r.curved = in.cyl.curved && in.cyl.radius > 0;
     if (r.curved)
     {
@@ -602,20 +620,6 @@ inline bool BuildRoom(const RoomInputs& in, Room& out)
         r.pitchSide = side / std::fmax(1.0f, std::round(side / kRoomFramePitch));
         r.pitchBack = across / std::fmax(1.0f, std::round(across / kRoomFramePitch));
         r.transomY = r.yF + kRoomTransom <= r.yC - kRoomTransomClear ? r.yF + kRoomTransom : -1e9f;
-    }
-    // The lounge's rug: kRoomRugW wide under the viewer's x, from kRoomRugFront in front of
-    // the head to kRoomRugBack behind it, kept kRoomRugClear off the walls and off the front
-    // behind it (a curved front is deepest at its ends, the rug's corners).
-    {
-        const float w = std::fmin(kRoomRugW, 2.0f * (r.X - kRoomRugClear));
-        const float cx = std::fmin(std::fmax(ex, -r.X + kRoomRugClear + 0.5f * w), r.X - kRoomRugClear - 0.5f * w);
-        const float front = std::fmax(FrontDepth(r, cx - 0.5f * w), FrontDepth(r, cx + 0.5f * w));
-        const float z0 = std::fmax(ez - kRoomRugFront, front + kRoomRugClear), z1 = std::fmin(ez + kRoomRugBack, r.zB - kRoomRugClear);
-        if (w > 2.0f * kRoomRugBorder && z1 - z0 > 2.0f * kRoomRugBorder)
-        {
-            r.rugX0 = cx - 0.5f * w; r.rugX1 = cx + 0.5f * w;
-            r.rugZ0 = z0; r.rugZ1 = z1;
-        }
     }
     r.valid = true;
     if (!RoomInside(r, in.eye)) return false;
@@ -1571,7 +1575,7 @@ struct RoomConstants                            // must match kRoomCbufferHlsl
     float bounceRgb[4] = { 0, 0, 0, 0 };        // 27: the bounce per channel (RoomShading::bounceRgb)
     float sconcePitch = 0, sconceZ0 = 0, sconceY = 0, sconceHalfW = 0;  // 28: the side walls' lights (RoomSconce): every pitch from z0, at y
     float sconceHalfH = 0, haloGain = 0, haloUp = 0, haloDown = 0;      // 29: their size and the fan of light (gain 0: none)
-    float rugX0 = 0, rugX1 = 0, rugZ0 = 0, rugZ1 = 0;                   // 30: the lounge's rug (Room::rug*)
+    float rugX0 = 0, rugX1 = 0, rugZ0 = 0, rugZ1 = 0;                   // 30: unused (0)
     float ambient[4] = { 0, 0, 0, 0 };          // 31: added to the world colour's house light (RoomShading::ambient)
     float standsZ0 = 0, standsPitch = 0, standsT0 = 0, standsRiser = 0; // 32: the theatre's stands (Room::stands*)
     float seatX0 = 0, seatBlock = 0, standsZEnd = 0, rpad9 = 0;         // 33: its seats, and where the last row ends (the back wall)
@@ -1679,20 +1683,17 @@ inline RoomConstants MakeRoomConstants(const Room& r, const RoomShading& sh, con
     for (int f = 0; f < kRoomFaces; f++)
         for (int ch = 0; ch < 3; ch++) c.tint[f][ch] = sh.tint[f][ch];
     for (int ch = 0; ch < 3; ch++) { c.bounceRgb[ch] = RoomBounceOf(sh, ch); c.ambient[ch] = sh.ambient[ch]; }
-    if (sh.env == kRoomEnvCinema || sh.env == kRoomEnvLounge || sh.env == kRoomEnvTheatre)
+    if (sh.env == kRoomEnvCinema || sh.env == kRoomEnvTheatre)
     {
-        const bool cinema = sh.env != kRoomEnvLounge;
-        const float side = r.zB - r.zSide;
-        c.sconcePitch = cinema ? r.pitchSide : 0.5f * side;
+        c.sconcePitch = r.pitchSide;
         c.sconceZ0 = r.zSide + 0.5f * c.sconcePitch;
-        c.sconceY = std::fmin(r.yF + (cinema ? 2.0f : 1.6f), r.yC - 0.4f);
-        c.sconceHalfW = cinema ? 0.07f : 0.11f;
-        c.sconceHalfH = cinema ? 0.13f : 0.08f;
-        c.haloGain = cinema ? 0.5f : 0.6f;
-        c.haloUp = cinema ? 0.9f : 0.6f;
-        c.haloDown = cinema ? 0.12f : 0.45f;
+        c.sconceY = std::fmin(r.yF + 2.0f, r.yC - 0.4f);
+        c.sconceHalfW = 0.07f;
+        c.sconceHalfH = 0.13f;
+        c.haloGain = 0.5f;
+        c.haloUp = 0.9f;
+        c.haloDown = 0.12f;
     }
-    if (sh.env == kRoomEnvLounge) { c.rugX0 = r.rugX0; c.rugX1 = r.rugX1; c.rugZ0 = r.rugZ0; c.rugZ1 = r.rugZ1; }
     // Rows 32-34: the theatre's stands and the coarse patches after the room's emitters.
     if (RoomHasSeats(sh.env) && r.standsRows > 0)
     {
@@ -2311,7 +2312,7 @@ inline bool RoomSurface(const RoomConstants& rc, int face, const float o[3], con
 }
 
 // ------------------------------------------------------------- environments' details
-// A cosine of period P (the cinema's folds, the lounge's slats and the oak's grain): cos(2 pi
+// A cosine of period P (the cinema's folds): cos(2 pi
 // s / P), box-filtered over a footprint f round s, which multiplies it by sinc(pi f / P). From
 // a footprint of a whole period on it is let go (0), where the filter's later lobes would
 // only show moire. The angle comes from s / P's fraction, so a large s keeps its precision.
@@ -2368,8 +2369,6 @@ inline float RoomSconce(const RoomConstants& rc, float z, float y, float fz, flo
 // cinema and the lounge draw their details, box-filtered over the footprint along the face's
 // two axes; the room light lights the side walls' lights and the lounge's downlights
 // (lightSeen, while flag 64 is on).
-#include "room_themes.h"
-#include "room_future.h"
 
 inline bool RoomEnvSurface(const RoomConstants& rc, int face, float u, float v, const float o[3], const float d[3], const float Dx[3], const float Dy[3],
                            float L[3], RoomSurfaceInfo* info)
@@ -2414,15 +2413,6 @@ inline bool RoomEnvSurface(const RoomConstants& rc, int face, float u, float v, 
     const float decorationGain=RoomDecorationGain(rc);
     float fixtureLight[3]{};
     for(int ch=0;ch<3;ch++) fixtureLight[ch]=rc.lightL[ch]/kRoomLightMax*std::clamp(rc.rhoWall/kRoomMaxAlbedo,0.0f,1.0f);
-    if (env == kRoomEnvStarship)
-    {
-        const float a = face == kFaceFront ? s : (face == kFaceLeft || face == kFaceRight ? p[2] : p[0]);
-        const float b = face == kFaceFloor || face == kFaceCeiling ? p[2] : p[1];
-        const float floorReference=rc.standsRows>0 ? rc.standsT0+float(rc.viewerRow)*rc.standsRiser : rc.yF;
-        const int detail = FutureSurface(face,a,b,floorReference,fa,fb,d[0],d[1],d[2],decorationGain,L[0],L[1],L[2]);
-        if (info) info->envPart = kRoomPartMetal + detail-1;
-        return true;
-    }
     const float* tint = rc.tint[face];
     int part = 0;
     if (env == kRoomEnvCinema || env == kRoomEnvTheatre)
@@ -2457,62 +2447,6 @@ inline bool RoomEnvSurface(const RoomConstants& rc, int face, float u, float v, 
             float c[3];
             RoomCarpet(p[0], p[2], fa, fb, c);
             for (int ch = 0; ch < 3; ch++) L[ch] *= tint[ch] > 0 ? c[ch] / tint[ch] : 1.0f;
-        }
-    }
-    else if (env == kRoomEnvLounge)
-    {
-        if (face == kFaceFront)
-        {
-            const float slats = 1.0f + kRoomSlatAmp * RoomFolds(s, kRoomSlatPitch, fa);
-            for (int ch = 0; ch < 3; ch++) L[ch] *= slats;
-        }
-        else if (face == kFaceLeft || face == kFaceRight || face == kFaceBack)
-        {
-            const float across = face == kFaceBack ? p[0] : p[2];
-            const float panel = RoomBar(p[1], rc.yF + 0.5f * kRoomDadoY, kRoomDadoY, fb);
-            const float groove = RoomPulse(across, kRoomGroovePitch, kRoomGrooveW, fa) * panel;
-            const float dado = RoomBar(p[1], rc.yF + kRoomDadoY, kRoomDadoW, fb);
-            const float skirt = RoomBar(p[1], rc.yF + 0.5f * kRoomSkirtH, kRoomSkirtH, fb);
-            const float wall = (1.0f - kRoomGroove * groove) * (1.0f - dado) + kRoomDado * dado;
-            for (int ch = 0; ch < 3; ch++) L[ch] *= wall * (1.0f - skirt) + skirt * (tint[ch] > 0 ? kRoomSkirt[ch] / tint[ch] : 1.0f);
-        }
-        else if (face == kFaceFloor)
-        {
-            const float bi = std::floor(p[0] / kRoomBoardW);
-            const float off = (float)RoomHash((int)bi, 911) / 65535.0f * kRoomBoardL;
-            const float zz = p[2] - off;
-            const float bj = std::floor(zz / kRoomBoardL);
-            const float fade = std::fmin(std::fmax(1.0f - 2.0f * fa / kRoomBoardW, 0.0f), 1.0f);
-            const float seam = std::fmax(RoomPulse(p[0], kRoomBoardW, kRoomSeamW, fa), RoomPulse(zz, kRoomBoardL, kRoomSeamW, fb) * fade);
-            const float tone = 1.0f + kRoomBoardVar * ((float)RoomHash((int)bi, (int)bj) / 65535.0f - 0.5f) * fade;
-            const float grain = 1.0f + kRoomGrainAmp * RoomFolds(p[0], kRoomGrainPitch, fa);
-            const float wood = (1.0f - kRoomSeam * seam) * tone * grain;
-            float cover = 0, inner = 0;
-            if (rc.rugX1 > rc.rugX0 && rc.rugZ1 > rc.rugZ0)
-            {
-                const float cx = 0.5f * (rc.rugX0 + rc.rugX1), cz = 0.5f * (rc.rugZ0 + rc.rugZ1), w = rc.rugX1 - rc.rugX0, dl = rc.rugZ1 - rc.rugZ0;
-                cover = RoomBar(p[0], cx, w, fa) * RoomBar(p[2], cz, dl, fb);
-                inner = RoomBar(p[0], cx, w - 2.0f * kRoomRugBorder, fa) * RoomBar(p[2], cz, dl - 2.0f * kRoomRugBorder, fb);
-            }
-            const float edge = std::fmax(cover - inner, 0.0f);
-            for (int ch = 0; ch < 3; ch++)
-            {
-                const float rug = tint[ch] > 0 ? (inner * kRoomRugField[ch] + edge * kRoomRugEdge[ch]) / tint[ch] : 0.0f;
-                L[ch] *= (1.0f - cover) * wood + rug;
-            }
-            if (cover > 0.5f) part = kRoomPartRug;
-            else if (seam > 0.1f) part = kRoomPartSeam;
-        }
-        else if (face == kFaceCeiling && rc.lightX1 > rc.lightX0 && rc.lightZ1 > rc.lightZ0)
-        {
-            // Six downlights in the room light's panel, three across and two along.
-            const float cw = (rc.lightX1 - rc.lightX0) / 3.0f, cd = (rc.lightZ1 - rc.lightZ0) / 2.0f;
-            const float qx = (p[0] - rc.lightX0) / cw, qz = (p[2] - rc.lightZ0) / cd;
-            const float dx = (qx - std::floor(qx) - 0.5f) * cw, dz = (qz - std::floor(qz) - 0.5f) * cd;
-            const float within = RoomPanelCoverage(rc, p[0], p[2], fa, fb);
-            const float disc = std::fmin(std::fmax((kRoomDownR - std::sqrt(dx * dx + dz * dz)) / (0.5f * (fa + fb)) + 0.5f, 0.0f), 1.0f) * within;
-            for (int ch = 0; ch < 3; ch++) L[ch] = lightOn ? L[ch] + disc * fixtureLight[ch] : L[ch] * (1.0f + disc * (kRoomDownTrim - 1.0f));
-            if (disc > 0.5f) part = kRoomPartDownlight;
         }
     }
     // The side walls' lights (the cinema's sconces, the lounge's lamps): lit by the room
@@ -3220,9 +3154,6 @@ inline bool RoomStandsColour(const RoomConstants& rc, const RoomEmitter* coarse,
         RoomCarpet(p[0], part == kRoomStandTread ? p[2] : p[1], fu, fv, pattern);
     }
     const float* colour = carpet ? pattern : (part == kRoomStandArm || part == kRoomStandArmTop ? kRoomArmColour : kRoomUpholstery);
-    const bool future=rc.env==kRoomEnvStarship;
-    const float futureCarpet[]{.14f,.18f,.24f}, shipSeat[]{.23f,.32f,.40f};
-    if (future) colour=carpet ? futureCarpet : (part==kRoomStandArm || part==kRoomStandArmTop ? kRoomArmColour : shipSeat);
     float ao = 1.0f, strip = 0.0f;
     if (part == kRoomStandTread)
     {
@@ -3245,8 +3176,7 @@ inline bool RoomStandsColour(const RoomConstants& rc, const RoomEmitter* coarse,
     for (int ch = 0; ch < 3; ch++)
     {
         const float lit = colour[ch] * ((rho / kRoomPi) * (E[ch] + flux[ch] * rc.bounceRgb[ch]) + shade * hemi * (rc.world[ch] + rc.ambient[ch])) * ao * tone * sheen;
-        const float futureStep[]{.025f,.50f,.80f};
-        L[ch] = (1.0f - strip) * lit + strip * (future ? futureStep[ch] : kRoomStepL[ch])*RoomDecorationGain(rc);
+        L[ch] = (1.0f - strip) * lit + strip * kRoomStepL[ch]*RoomDecorationGain(rc);
     }
     if (info) info->envPart = strip > 0.5f ? kRoomPartStep : (ao < 0.7f ? kRoomPartUnderSeat : 0);
     return true;
@@ -3498,28 +3428,6 @@ inline std::string RoomHlslDefines()
     def("ROOM_HALO_W1", RoomHlslFloat(kRoomHaloW1));
     def("ROOM_SCONCE_OFF", RoomHlslFloat(kRoomSconceOff));
     def("ROOM_SHADE_FLOOR", RoomHlslFloat(kRoomShadeFloor));
-    def("ROOM_BOARD_W", RoomHlslFloat(kRoomBoardW));
-    def("ROOM_BOARD_L", RoomHlslFloat(kRoomBoardL));
-    def("ROOM_SEAM_W", RoomHlslFloat(kRoomSeamW));
-    def("ROOM_SEAM", RoomHlslFloat(kRoomSeam));
-    def("ROOM_BOARD_VAR", RoomHlslFloat(kRoomBoardVar));
-    def("ROOM_GRAIN_PITCH", RoomHlslFloat(kRoomGrainPitch));
-    def("ROOM_GRAIN_AMP", RoomHlslFloat(kRoomGrainAmp));
-    def("ROOM_RUG_BORDER", RoomHlslFloat(kRoomRugBorder));
-    def3("ROOM_RUG_FIELD", kRoomRugField);
-    def3("ROOM_RUG_EDGE", kRoomRugEdge);
-    def("ROOM_SKIRT_H", RoomHlslFloat(kRoomSkirtH));
-    def3("ROOM_SKIRT", kRoomSkirt);
-    def("ROOM_DADO_Y", RoomHlslFloat(kRoomDadoY));
-    def("ROOM_DADO_W", RoomHlslFloat(kRoomDadoW));
-    def("ROOM_DADO", RoomHlslFloat(kRoomDado));
-    def("ROOM_GROOVE_PITCH", RoomHlslFloat(kRoomGroovePitch));
-    def("ROOM_GROOVE_W", RoomHlslFloat(kRoomGrooveW));
-    def("ROOM_GROOVE", RoomHlslFloat(kRoomGroove));
-    def("ROOM_SLAT_PITCH", RoomHlslFloat(kRoomSlatPitch));
-    def("ROOM_SLAT_AMP", RoomHlslFloat(kRoomSlatAmp));
-    def("ROOM_DOWN_R", RoomHlslFloat(kRoomDownR));
-    def("ROOM_DOWN_TRIM", RoomHlslFloat(kRoomDownTrim));
     // The theatre.
     defUint("ROOM_ENV_THEATRE", (uint32_t)kRoomEnvTheatre);
     defInt("ROOM_KIND_STANDS", kRoomKindStands);

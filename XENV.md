@@ -7,14 +7,15 @@ Room section dresses the same room as other places:
 
 | Environment | What you see |
 |---|---|
-| **Room** (default) | The room as before, with its Glass walls, Reflections and Room light. |
+| **Gaming room** (default for new installs) | One chair, LED lines and light blue neon: a modelled hall that loads almost at once, see [XHALLS.md](XHALLS.md). |
+| **Plain room** | The room as before, with its Glass walls, Reflections and Room light. |
 | **Cinema** | Burgundy velvet hanging in folds on every wall, tighter curtains either side of the screen with black masking round it, a dark carpet with amber step lights along both aisles (each with a small pool of light), a black ceiling, and a sconce in every bay of the side walls throwing a fan of warm light up the velvet. |
 | **Barn cinema** (open air) | A timber barn open to a golden field at sunset: a modelled hall, see [XHALLS.md](XHALLS.md). |
-| **Lounge** | A home theatre: an oak floor of boards with a rug under and in front of you, panelled walls (a dado rail, grooved panels below it, a skirting board) with two lamps on each side wall, six downlights in the ceiling, and timber slats on the dark wall behind the screen. |
+| **Lounge** | A corner sofa by a stone fire under a starry ceiling: a modelled hall. |
 | **Dungeon cinema** | A vaulted stone hall with chandeliers, fires and moonbeams: a modelled hall. |
 | **Hell** | A cavern cinema with fires and rivers of lava: a modelled hall. |
 | **Cyberpunk neon cinema** | Black timber drawn in red and green neon, with a wide window on starlit clouds: a modelled hall. |
-| **Starship cinema** | Tiered slate-blue seats inside brushed-alloy bulkheads, illuminated structural ribs, technical panels, ceiling vents, hazard markings and framed space-view ports showing stars, nebula haze and a blue planet. |
+| **Starship cinema** | A ship's lounge under an amber ring, a planet in its windows: a modelled hall. |
 | **Future Room** | A lounge above the clouds with a sea of clouds at sunset outside: a modelled hall. |
 | **Heaven** | Cream marble and gold under a ring of sky: a modelled hall. |
 | **Moonbase cinema** | A cinema in a base on the Moon, with a view of the Earth: a modelled hall. |
@@ -29,28 +30,20 @@ Room section dresses the same room as other places:
 | **Crystal cinema** | A modelled hall. |
 | **Luxury home theatre** | A private cinema in honey walnut and red damask: a carved proscenium, three rows of red leather recliners, opal globe lamps and a painted night sky lit by blue coves. It is a real mesh with its own renderer: see [XLUXURY.md](XLUXURY.md). |
 
-The seventeen modelled halls (open air 2, dungeon 5, hell 6, cyberpunk 7, future 9, luxury 10,
-heaven 11, moonbase 12, xeno 13 and the eight themed cinemas 14 to 21; `RoomIsHall`) are meshes with their own light and renderer. Until one is built the
+The twenty modelled halls (open air 2, lounge 3, dungeon 5, hell 6, cyberpunk 7, starship 8, future 9, luxury 10,
+heaven 11, moonbase 12, xeno 13, the eight themed cinemas 14 to 21 and the gaming room 22; `RoomIsHall`) are meshes with their own light and renderer. Until one is built the
 room is plain, in the hall's colours, with a panel that asks to wait. The first versions of the
-open air (a field under the stars), the dungeon, hell, the neon cinema and the Future Room were drawn on the room's
+open air (a field under the stars), the dungeon, hell, the neon cinema, the Future Room, the lounge and the starship were drawn on the room's
 six faces or by a shader of their own; the halls replaced them.
 
-Room and Room light dim the decorative emission: neon, displays and aisle lights. Sconces and
-lounge downlights follow the unsaturated lamp strength, so they dim across the control's whole
-range. The desktop's control snapshot accepts environment values 0-21.
-
-The starship cinema (8) uses the theatre's actual seat mesh, row layout and
-front/middle/back seat selection, with its own upholstery, technical flooring and
-cyan step lights. `room_future.h` shares its materials
-between C++ and HLSL (through the adapters in `room_themes.h`), so the GPU self-test compares the same
-materials in both eyes. Details filter over pixel footprints.
-The starfield is sampled from the view ray, so it stays distant behind the viewports
-as the head moves. Use `--room-env=starship` from the command line.
+Room and Room light dim the decorative emission: neon, displays and aisle lights. Sconces
+follow the unsaturated lamp strength, so they dim across the control's whole
+range. The desktop's control snapshot accepts environment values 0-22.
 
 The environments share the room's picture and ambilight emitters and lightmap. The
 Room slider still sets how much the surfaces reflect (at 0 the plain room is off; any other
 environment stays, at its dimmest, and **Screen only** in the list is no room at all). The **Room light** is the
-cinema's sconces, the lounge's downlights and lamps, and a hall's own lamps. **Glass walls** and **Reflections** belong to the room alone and rest
+cinema's sconces, and a hall's own lamps. **Glass walls** and **Reflections** belong to the room alone and rest
 in the others. Everything is per game and applies live; picking an environment while the
 room is off turns the room on at 20% so that the choice shows at once. A profile saved before
 this keeps the room.
@@ -71,9 +64,6 @@ An environment is a value, `kRoomEnvRoom`, `kRoomEnvCinema`,
    - For the room the colours are 1 and the bounce is `rhoBar`'s (`RoomBounceOf`): its lightmap is the formula of before to the bit (`TestRoomEnvironments`
      checks every face).
 2. **The geometry.** A theatre or a hall makes room for its rows (`BuildRoom`).
-   The lounge's rug is placed when the room is built (`Room::rug*`): 3 m wide under the
-   viewer, from 2.6 m in front of the head to 0.6 m behind it, 0.3 m clear of the walls and
-   of the front behind it (a curved front is deepest at its ends, which are the rug's corners).
 3. **The eye pass's details** (`RoomEnvSurface`, and `EnvSurfaceH` in `xrapp5.cpp`). Each is
    box-filtered over the pixel's footprint from the rays' exact differentials, as the room's
    frames and tiles are, so none of it shimmers:
@@ -82,22 +72,17 @@ An environment is a value, `kRoomEnvRoom`, `kRoomEnvCinema`,
    - **The cinema:** walls in folds every 30 cm (+-40%), the front's curtains every 22 cm
      (+-55%), black masking 30 cm round the screen (4% of the velvet's light), amber step
      lights 0.75 m in from each side wall every metre, each with a 15 cm pool of light.
-   - **Sconces and lamps** (`RoomSconce`): bodies on the side walls (the cinema's in the
-     middle of every bay, 2 m up; the lounge's two a wall, 1.6 m up) lit in the room light's
+   - **Sconces and lamps** (`RoomSconce`): bodies on the side walls (in the
+     middle of every bay, 2 m up) lit in the room light's
      colour, each throwing a fan of light on the wall in the wall's own colour, wider the
      further it reaches, rising further than it falls. With the room light off they are dark
      fittings.
-   - **The lounge:** boards 18 cm wide and 1.8 m long with 4 mm seams, their ends staggered
-     and their tone varying by board (fading out as a pixel nears a board's width), a fine
-     grain; the rug in a terracotta field with a cream border; wainscot panels grooved every
-     50 cm under a dado rail at 0.9 m and a white skirting board; six downlights in the room
-     light's panel; slats every 6 cm on the media wall.
 
 ## The GPU (`xrapp5.cpp`)
 
 - **Constants:** `RoomConstants` row 16's third value is the environment, and rows 21-31
   (padding before) carry the faces' colours (21-26), the bounce per channel (27), the side
-  walls' lights (28-29), the lounge's rug (30) and an added house light (31, unused: 0). The 512-byte
+  walls' lights (28-29), a rug (30, unused: 0) and an added house light (31, unused: 0). The 512-byte
   buffer is unchanged in size.
 - **LIGHT pass:** the texel formula above (one multiply and one add more than before).
 - **Eye pass:** an environment other than the room needs the look variant (`RoomLookOn`), so
@@ -107,24 +92,22 @@ An environment is a value, `kRoomEnvRoom`, `kRoomEnvCinema`,
 - **Desktop control v18:** the environment is the snapshot's last value (0-3); a v17
   snapshot leaves the room. `--room-env=NAME` sets it on the command
   line. Changing it builds the room again (it is in the room's key: a hall's room is
-  larger, and the rug and the walls' lights are placed with it).
+  larger, and the walls' lights are placed with it).
 
 ## Tests
 
-- **`SelfTestRoom`** (`--selftest`) adds eight cases, {flat, curved} x {cinema, lounge,
-  theatre, starship}, each with the room light at 50%, in two dispatches that between them see each
+- **`SelfTestRoom`** (`--selftest`) adds four cases, {flat, curved} x {cinema,
+  theatre}, each with the room light at 50%, in two dispatches that between them see each
   environment's details. Each compares the emitters, all 24,576 lightmap texels (within
   half-float precision) and every eye pixel (within 2 levels) with `room.h`, and requires the
-  details on screen: the cinema's masking, sconces, their light and step lights; the lounge's rug, seams,
-  downlights, lamps and their light. (The halls: `SelfTestLuxury`.) `--selftest --dump` writes `room-eyes-{flat,curved}-{environment}-{a,b}.ppm`.
+  details on screen: the cinema's masking, sconces, their light and step lights. (The halls: `SelfTestLuxury`.) `--selftest --dump` writes `room-eyes-{flat,curved}-{environment}-{a,b}.ppm`.
   - With no headset, SteamVR names no GPU; the self-test then uses the high-performance GPU
     (it needs no VR session).
 - **`TestRoomEnvironments`** (`playback_test`): the room's texels bit for bit the formula of
   before and its constants unchanged; the cinema's colours, redder bounce, resting glass and
-  reflections, sconce placement; every hall's room, its light and its plain surfaces; the lounge's rug (also behind a curved screen) and
-  lamps; unknown environments falling back to the room; folds against a brute-force box
-  filter, their mean, gain and period; the sconces' bodies and fans; the masking and the rug as
-  surfaces. `TestDesktopControl` checks v18 (the environment parsed, a v17 snapshot in the
+  reflections, sconce placement; every hall's room, its light and its plain surfaces; the lounge's sofa under the viewer; unknown environments falling back to the room; folds against a brute-force box
+  filter, their mean, gain and period; the sconces' bodies and fans; the masking as a
+  surface. `TestDesktopControl` checks v18 (the environment parsed, a v17 snapshot in the
   room, a missing, unknown, negative or trailing value and `VRX 19` rejected).
 - **The desktop smoke test:** the snapshot's last value for every profile, old profiles in
   the room, validation (0-3), and the list: the room by default; the cinema resting glass and

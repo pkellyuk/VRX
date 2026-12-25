@@ -33,6 +33,7 @@ inline std::string SalonLook(int theme)
         snprintf(t, sizeof(t), "float4(%f,%f,%f,%f),float4(%f,%f,%f,%f),float4(%f,%f,%f,%f),float4(%f,%f,%f,%f),\n", p.c.x, p.c.y, p.c.z, p.gloss, p.metal.x, p.metal.y, p.metal.z, p.sheen, p.emit.x, p.emit.y, p.emit.z, (float)p.finish, (float)p.layer, p.tile, k.a, k.b);
         s += t;
     }
+    if (theme == lux::ThemeStudio) s = "#define STUDIO 1\n#define PAINT_CEILING " + std::to_string((int)lux::pCeiling) + "\n" + s;
     s += "};\nstatic const uint IS[" + std::to_string((int)lux::MaterialCount) + "] = {";
     for (int k = 0; k < lux::MaterialCount; k++) s += std::to_string((int)l.is[(size_t)k]) + ",";
     return s + "};\n";
@@ -204,6 +205,40 @@ static const char* kSalonMaterialsHlsl = R"HLSL(
     {
         float tip = i.uv.y, tone = i.uv.x;
         albedo *= lerp(0.35, 0.8 + 0.5 * tone, smoothstep(0.05, 1.0, tip)); coat = 0;
+    }
+    else if (finish == 16)
+    {
+        // A coarse weave: threads over and under, flecked; `tile` is a thread's width in millimetres.
+        float2 q = i.uv / (P3.y * 0.001); q += 0.35 * float2(Noise2(q * 0.21), Noise2(q * 0.19 + 7)); float2 c = floor(q), g = frac(q) - 0.5;
+        float over = fmod(abs(c.x + c.y), 2), near_ = saturate(1.35 - max(length(fwidth(q)), 1e-4) * 1.6);
+        float2 t = over > 0.5 ? g : g.yx; float round_ = sqrt(saturate(1 - 3.2 * t.y * t.y)) * (0.80 + 0.20 * cos(t.x * 3.1));
+        float fleck = Hash(over > 0.5 ? float2(c.y, floor(c.x * 0.13) + 3.1) : float2(c.x + 71.7, floor(c.y * 0.13)));
+        albedo *= lerp(1, 0.34 + 0.90 * round_, near_) * lerp(1, 0.70 + 0.62 * fleck, saturate(near_ * 1.5)) * (0.84 + 0.32 * wear) * lerp(0.45, 1, hollow);
+        f0 = 0.03; coat = 0; gloss = 0.08;
+    }
+    else if (finish == 17)
+    {
+        // Out of the window: stars, and a planet's edge with its air alight. All of it is far away.
+        float3 d = -v; float2 q = d.yz / max(abs(d.x), 0.12); emission = 0; float fw = max(length(fwidth(q)), 1e-4);
+        for (int s = 0; s < 3; s++)
+        {
+            float2 g = q * (s == 0 ? 38 : s == 1 ? 21 : 9) + 31.7 * s, id = floor(g); float h1 = Hash(id + 0.5), h2 = Hash(id + 19.3); float2 at_ = 0.2 + 0.6 * float2(Hash(id + 3.1), Hash(id + 7.7));
+            float r = (s == 2 ? 0.020 : 0.045) + fw * (s == 0 ? 38 : s == 1 ? 21 : 9) * 0.6; float dot_ = smoothstep(r, 0, length(frac(g) - at_)) * step(s == 2 ? 0.80 : 0.55, h1);
+            emission += dot_ * lerp(float3(0.70, 0.82, 1.25), float3(1.2, 0.95, 0.75), h2) * (0.25 + 2.2 * h2 * h2 * h2) * (s == 2 ? 2.6 : 1);
+        }
+        emission += float3(0.016, 0.010, 0.034) * pow(Fbm2(q * 2.3 + 5), 2) * 3;
+        // The planet: a ball seen from low over it.
+        float3 C = normalize(float3(0.62, -0.84, -0.20)); const float R = 0.955; float a = acos(clamp(dot(d, C), -1, 1)) - R;
+        if (a < 0)
+        {
+            float sr = sin(R), b = dot(d, C), t = b - sqrt(max(b * b - 1 + sr * sr, 0)); float3 N = (d * t - C) / sr; float2 m = N.zx * 5.5 + float2(now * 0.0012, 3.0);
+            float warp = Fbm2(m * 1.3 + 9), cloud = smoothstep(0.46, 0.74, Fbm2(m * float2(2.2, 4.0) + 2.4 * warp)) , wisp = smoothstep(0.42, 0.8, Fbm2(m * float2(9, 14) + 5 * warp)), land = smoothstep(0.52, 0.60, Fbm2(m * 1.9 + 17));
+            float3 sea = lerp(float3(0.012, 0.050, 0.150), float3(0.055, 0.060, 0.052), land * 0.8), ground = lerp(sea, float3(0.62, 0.70, 0.86), saturate(cloud * 0.80 + 0.35 * wisp * cloud + 0.12 * wisp));
+            float day_ = saturate(dot(N, normalize(float3(-0.30, 0.80, 0.52))) * 1.5 + 0.10), haze = exp(a / 0.055);
+            emission = ground * (0.10 + 1.05 * day_) + float3(0.10, 0.34, 1.05) * haze * 0.95 + float3(0.55, 0.85, 1.3) * exp(a / 0.010) * 0.8;
+        }
+        else emission += float3(0.12, 0.42, 1.30) * exp(-a / 0.028) * 1.35 + float3(0.55, 0.85, 1.3) * exp(-a / 0.006) * 1.1;
+        emission *= lerp(0.55, 1, saturate(LAMPS)) * room; albedo = 0; gloss = 0.95; coat = 0; f0 = 0.04;
     }
     if (mat == 9) { albedo = i.p.z < glowRect.w + 0.005 ? 0.012 : 0.006; coat = 0; emission = 0; metal = 0; }
 )HLSL";

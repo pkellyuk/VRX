@@ -76,8 +76,8 @@
 //                                   lounge, theatre or starship (XENV.md), or a modelled
 //                                   hall (XLUXURY.md): luxury, heaven, hell, dungeon, open-air (the
 //                                   barn), moonbase, future-room, neon, xeno, waifu, deco,
-//                                   gothic, templar, patriot, lunar (Chinese New Year), samurai
-//                                   or crystal; glass and reflections are the
+//                                   gothic, templar, patriot, lunar (Chinese New Year), samurai,
+//                                   crystal or studio (the gaming room); glass and reflections are the
 //                                   room's own
 //            --room-seat=SEAT       the theatre: front, middle (default) or rear; it sets the
 //                                   screen's distance from its width
@@ -1061,7 +1061,7 @@ static bool ParseArgs(int argc, char** argv, Options* opt)
             if (!_stricmp(name, "moon")) env = kRoomEnvMoon;
             if (!_stricmp(name, "neon")) env = kRoomEnvCyberpunk;
             if (env < 0 && name[0] >= '0' && name[0] <= '9' && (name[1] == 0 || (name[1] >= '0' && name[1] <= '9' && name[2] == 0))) env = atoi(name);
-            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk, starship, future-room, luxury, heaven, moonbase, xeno, waifu, deco, gothic, templar, patriot, lunar, samurai or crystal (or 0-21): %s", a); return false; }
+            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk, starship, future-room, luxury, heaven, moonbase, xeno, waifu, deco, gothic, templar, patriot, lunar, samurai, crystal or studio (or 0-22): %s", a); return false; }
             opt->roomEnv = env;
             continue;
         }
@@ -4094,7 +4094,6 @@ float SconceH(float z, float y, float fz, float fy, out float halo)
 
 // room.h RoomEnvSurface: an environment's surface - the lightmap's light L at a sample on
 // `face` (chart uv, ray o, d) as the eye sees it, before the glow on the front.
-/*VRX_THEME_SURFACE*/
 float DecorationGainH()
 {
     return (flags & ROOM_FLAG_LIGHT) != 0 ? saturate(max(lightL.r,max(lightL.g,lightL.b))/ROOM_LIGHT_MAX)*saturate(rhoWall/ROOM_MAX_ALBEDO) : 0.0;
@@ -4103,10 +4102,10 @@ float3 EnvSurfaceH(int face, float3 L, float2 uv, float3 o, float3 d, float3 Dx,
 {
 #if ROOM_STANDS
     // The stands' variant serves the theatres alone: the cinema's walls, no other environment.
-    if (roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_STARSHIP) return L;
+    if (roomEnv != ROOM_ENV_THEATRE) return L;
 #endif
     // (The halls are meshes: until one is built its room is plain.)
-    if (roomEnv != ROOM_ENV_CINEMA && roomEnv != ROOM_ENV_LOUNGE && roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_STARSHIP) return L;
+    if (roomEnv != ROOM_ENV_CINEMA && roomEnv != ROOM_ENV_THEATRE) return L;
     float3 p, n = float3(0, 0, 0), Px, Py;
     float fa, fb, s = 0.0;
     if (face == ROOM_FACE_FRONT)
@@ -4140,14 +4139,6 @@ float3 EnvSurfaceH(int face, float3 L, float2 uv, float3 o, float3 d, float3 Dx,
     bool lightOn = (flags & ROOM_FLAG_LIGHT) != 0;
     float decorationGain=DecorationGainH();
     float3 fixtureLight=lightL.rgb/ROOM_LIGHT_MAX*saturate(rhoWall/ROOM_MAX_ALBEDO);
-    if (roomEnv == ROOM_ENV_STARSHIP)
-    {
-        float a = face == ROOM_FACE_FRONT ? s : (face == ROOM_FACE_LEFT || face == ROOM_FACE_RIGHT ? p.z : p.x);
-        float b = face == ROOM_FACE_FLOOR || face == ROOM_FACE_CEILING ? p.z : p.y;
-        float r=L.r, g=L.g, blue=L.b;
-        FutureSurface(face,a,b,standsRows>0 ? standsT0+float(viewerRow)*standsRiser : yF,fa,fb,d.x,d.y,d.z,decorationGain,r,g,blue);
-        return float3(r,g,blue);
-    }
     float3 tint = roomTint[face].rgb;
     if (roomEnv == ROOM_ENV_CINEMA || roomEnv == ROOM_ENV_THEATRE)
     {
@@ -4175,54 +4166,7 @@ float3 EnvSurfaceH(int face, float3 L, float2 uv, float3 o, float3 d, float3 Dx,
             L *= float3(tint.x > 0.0 ? c.x / tint.x : 1.0, tint.y > 0.0 ? c.y / tint.y : 1.0, tint.z > 0.0 ? c.z / tint.z : 1.0);
         }
     }
-#if !ROOM_STANDS
-    else
-    {
-        if (face == ROOM_FACE_FRONT) L *= 1.0 + ROOM_SLAT_AMP * FoldsH(s, ROOM_SLAT_PITCH, fa);
-        else if (face == ROOM_FACE_LEFT || face == ROOM_FACE_RIGHT || face == ROOM_FACE_BACK)
-        {
-            float across = face == ROOM_FACE_BACK ? p.x : p.z;
-            float panel = BarH(p.y, yF + 0.5 * ROOM_DADO_Y, ROOM_DADO_Y, fb);
-            float groove = PulseH(across, ROOM_GROOVE_PITCH, ROOM_GROOVE_W, fa) * panel;
-            float dado = BarH(p.y, yF + ROOM_DADO_Y, ROOM_DADO_W, fb);
-            float skirt = BarH(p.y, yF + 0.5 * ROOM_SKIRT_H, ROOM_SKIRT_H, fb);
-            float wall = (1.0 - ROOM_GROOVE * groove) * (1.0 - dado) + ROOM_DADO * dado;
-            L *= wall * (1.0 - skirt) + skirt * (tint > 0.0 ? ROOM_SKIRT / tint : float3(1.0, 1.0, 1.0));
-        }
-        else if (face == ROOM_FACE_FLOOR)
-        {
-            float bi = floor(p.x / ROOM_BOARD_W);
-            float off = (float)HashH((int)bi, 911) / 65535.0 * ROOM_BOARD_L;
-            float zz = p.z - off;
-            float bj = floor(zz / ROOM_BOARD_L);
-            float fade = min(max(1.0 - 2.0 * fa / ROOM_BOARD_W, 0.0), 1.0);
-            float seam = max(PulseH(p.x, ROOM_BOARD_W, ROOM_SEAM_W, fa), PulseH(zz, ROOM_BOARD_L, ROOM_SEAM_W, fb) * fade);
-            float tone = 1.0 + ROOM_BOARD_VAR * ((float)HashH((int)bi, (int)bj) / 65535.0 - 0.5) * fade;
-            float grain = 1.0 + ROOM_GRAIN_AMP * FoldsH(p.x, ROOM_GRAIN_PITCH, fa);
-            float wood = (1.0 - ROOM_SEAM * seam) * tone * grain;
-            float cover = 0.0, inner = 0.0;
-            if (rugX1 > rugX0 && rugZ1 > rugZ0)
-            {
-                float cx = 0.5 * (rugX0 + rugX1), cz = 0.5 * (rugZ0 + rugZ1), w = rugX1 - rugX0, dl = rugZ1 - rugZ0;
-                cover = BarH(p.x, cx, w, fa) * BarH(p.z, cz, dl, fb);
-                inner = BarH(p.x, cx, w - 2.0 * ROOM_RUG_BORDER, fa) * BarH(p.z, cz, dl - 2.0 * ROOM_RUG_BORDER, fb);
-            }
-            float edge = max(cover - inner, 0.0);
-            float3 rug = tint > 0.0 ? (inner * ROOM_RUG_FIELD + edge * ROOM_RUG_EDGE) / tint : float3(0, 0, 0);
-            L *= (1.0 - cover) * wood + rug;
-        }
-        else if (face == ROOM_FACE_CEILING && lightX1 > lightX0 && lightZ1 > lightZ0)
-        {
-            float cw = (lightX1 - lightX0) / 3.0, cd = (lightZ1 - lightZ0) / 2.0;
-            float qx = (p.x - lightX0) / cw, qz = (p.z - lightZ0) / cd;
-            float dx = (qx - floor(qx) - 0.5) * cw, dz = (qz - floor(qz) - 0.5) * cd;
-            float within = BarH(p.x, 0.5 * (lightX0 + lightX1), lightX1 - lightX0, fa) * BarH(p.z, 0.5 * (lightZ0 + lightZ1), lightZ1 - lightZ0, fb);
-            float disc = min(max((ROOM_DOWN_R - sqrt(dx * dx + dz * dz)) / (0.5 * (fa + fb)) + 0.5, 0.0), 1.0) * within;
-)HLSL" R"HLSL(            L = lightOn ? L + disc * fixtureLight : L * (1.0 + disc * (ROOM_DOWN_TRIM - 1.0));
-        }
-    }
-#endif
-    if (face == ROOM_FACE_LEFT || face == ROOM_FACE_RIGHT)
+)HLSL" R"HLSL(    if (face == ROOM_FACE_LEFT || face == ROOM_FACE_RIGHT)
     {
         float halo;
         float body = SconceH(p.z, p.y, fa, fb, halo);
@@ -4418,8 +4362,6 @@ float3 StandsColourH(int kind, float t, float3 o, float3 d, float3 Dx, float3 Dy
         pattern = CarpetH(p.x, part == ROOM_STAND_TREAD ? p.z : p.y, fu, fv);
     }
     float3 colour = carpet ? pattern : (part == ROOM_STAND_ARM || part == ROOM_STAND_ARM_TOP ? ROOM_ARM_COLOUR : ROOM_UPHOLSTERY);
-    bool future=roomEnv==ROOM_ENV_STARSHIP;
-    if(future) colour=carpet ? float3(.14,.18,.24) : (part==ROOM_STAND_ARM || part==ROOM_STAND_ARM_TOP ? ROOM_ARM_COLOUR : float3(.23,.32,.40));
     float ao = 1.0, strip = 0.0;
     if (part == ROOM_STAND_TREAD)
     {
@@ -4437,7 +4379,7 @@ float3 StandsColourH(int kind, float t, float3 o, float3 d, float3 Dx, float3 Dy
             strip = BarH(abs(p.x), 0.5 * (edge + X), X - edge - 0.3, fa) * BarH(p.z, zc - 0.5 * standsPitch + 0.5 * ROOM_NOSING_W, ROOM_NOSING_W, fb);
     }
     float3 lit = colour * ((rho / PI) * (E + flux * bounceRgb.rgb) + shade * hemi * (roomWorld.rgb + envAmbient.rgb)) * ao * tone * sheen;
-    return (1.0 - strip) * lit + strip * (future ? float3(.025,.50,.80) : ROOM_STEP_L)*DecorationGainH();
+    return (1.0 - strip) * lit + strip * ROOM_STEP_L*DecorationGainH();
 }
 #endif
 #endif
@@ -5346,10 +5288,6 @@ static bool BuildRoomShaderTexts(RoomShaderTexts& out)
     const std::string eyeHead = std::string("#define ROOM_REGISTER b1\n") + roomDefines + curveText.substr(0, curveMain) +
                                 kRoomCbufferHlsl + kRoomGeomHlsl;
     std::string eyeBody(kCurveRoomHlsl);
-    const std::string themeMarker = "/*VRX_THEME_SURFACE*/";
-    const size_t themeAt = eyeBody.find(themeMarker);
-    if (themeAt == std::string::npos) return false;
-    eyeBody.replace(themeAt,themeMarker.size(),RoomThemeHlsl()+RoomFutureHlsl()+"\n");
     const size_t lifeAt=eyeBody.find("/*VRX_LIFE*/");
     if(lifeAt==std::string::npos) return false;
     eyeBody.replace(lifeAt,12,RoomLifeHlsl());
@@ -9038,10 +8976,10 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
     // Cases {flat, curved} x {plain, light, look}: plain has the v11 controls at 0; light the
     // room light alone; look Glass 60, Reflections 40 and the room light (the finish: frames,
     // tiles, glass, the reflections and the mirror picture). Then {flat, curved} x {cinema,
-    // lounge, theatre, starship} (XENV.md), each with the room light at 50%, in two
+    // theatre, starship} (XENV.md), each with the room light at 50%, in two
     // dispatches that between them see each environment's details.
     // (The halls are meshes: SelfTestLuxury.)
-    static const int kEnvCases[] = { kRoomEnvCinema, kRoomEnvLounge, kRoomEnvTheatre, kRoomEnvStarship };
+    static const int kEnvCases[] = { kRoomEnvCinema, kRoomEnvTheatre };
     for (int ci = 0; ci < 6 + 2 * (int)std::size(kEnvCases); ci++)
     {
         const int envIdx = ci < 6 ? kRoomEnvRoom : kEnvCases[(ci - 6) / 2];
@@ -9250,10 +9188,6 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         // curtains), eye 1 turns 75 degrees right and looks 10 degrees down (the right wall's
         // folds, sconces and their light); B - eye 0 turns 60 degrees left and looks 40 degrees
         // down (the left aisle's step lights), eye 1 turns round (the back wall).
-        // lounge: A - eye 0 looks down 35 degrees (the boards, the rug and the slats), eye 1
-        // turns 75 degrees left (the left wall's panelling and lamps); B - eye 0 turns round
-        // and looks up 60 degrees (the downlights), eye 1 turns 90 degrees right and looks 25
-        // degrees down (the right wall and the boards).
         // theatre (the middle seat): A - eye 0 looks down 15 degrees (the screen over the backs
         // of the rows in front), eye 1 turns 75 degrees right and looks 35 degrees down (the
         // seats beside, their armrests, the aisle's treads and step lights); B - eye 0 turns
@@ -9294,8 +9228,6 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                 // {eye 0 yaw, pitch, eye 1 yaw, pitch} for dispatches A and B (see above).
                 static const float kEnvViews[][2][4] = {
                     { { 0, 0, 75, -10 }, { -60, -40, 180, 0 } },
-                    { { 0, -35, -75, 0 }, { 180, 60, 90, -25 } },
-                    { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
                     { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } } };
                 static_assert(std::size(kEnvViews) == std::size(kEnvCases), "Every environment tested here needs its viewpoints");
                 const float* v = kEnvViews[(ci - 6) / 2][di];
@@ -9410,14 +9342,7 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         {
             // Each environment's details, from the CPU reference over both dispatches.
             const size_t few = total / 2000;
-            if (envIdx==kRoomEnvStarship)
-            {
-                size_t seats=0; for(int n=0;n<6;n++) seats+=kinds[kRoomKindStands+kRoomStandBack*6+n];
-                framed=seats>few && parts[kRoomPartMetal]>few && parts[kRoomPartNeon]>0 && parts[kRoomPartViewport]>few;
-                Log("SelfTestRoom[%s]: future cinema %s - seats %zu, metal %zu, neon %zu, space viewports %zu",name,framed ? "covered":"FAIL",
-                    seats,parts[kRoomPartMetal],parts[kRoomPartNeon],parts[kRoomPartViewport]);
-            }
-            else if (theatreCase)
+            if (theatreCase)
             {
                 // The stands: each part's pixels over its six faces.
                 size_t stand[kRoomStandParts] = {};
@@ -9430,17 +9355,10 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                     stand[kRoomStandTread], stand[kRoomStandRiser], stand[kRoomStandCushion], stand[kRoomStandBack], stand[kRoomStandArm],
                     parts[kRoomPartUnderSeat], parts[kRoomPartStep], parts[kRoomPartMask], onePercent, few);
             }
-            else if (envIdx == kRoomEnvCinema)
-                framed = parts[kRoomPartMask] > onePercent && parts[kRoomPartSconce] > 0 && parts[kRoomPartHalo] > few && parts[kRoomPartStep] > 0;
             else
-                framed = parts[kRoomPartRug] > onePercent && parts[kRoomPartSeam] > few && parts[kRoomPartDownlight] > 0 && parts[kRoomPartSconce] > 0 &&
-                         parts[kRoomPartHalo] > few;
-            Log("SelfTestRoom[%s]: %s %s - masking %zu px, sconces %zu, their light %zu, step lights %zu; "
-                "rug %zu, seams %zu, downlights %zu (needed: %s, above %zu or %zu px)", name, kRoomEnvNames[envIdx], framed ? "covered" : "FAIL not covered",
-                parts[kRoomPartMask], parts[kRoomPartSconce], parts[kRoomPartHalo],
-                parts[kRoomPartStep], parts[kRoomPartRug], parts[kRoomPartSeam], parts[kRoomPartDownlight],
-                envIdx == kRoomEnvCinema ? "masking, sconces, their light and step lights" :
-                "rug, seams, downlights, lamps and their light", onePercent, few);
+                framed = parts[kRoomPartMask] > onePercent && parts[kRoomPartSconce] > 0 && parts[kRoomPartHalo] > few && parts[kRoomPartStep] > 0;
+            Log("SelfTestRoom[%s]: %s %s - masking %zu px, sconces %zu, their light %zu, step lights %zu (above %zu or %zu px, or 0)", name, kRoomEnvNames[envIdx],
+                framed ? "covered" : "FAIL not covered", parts[kRoomPartMask], parts[kRoomPartSconce], parts[kRoomPartHalo], parts[kRoomPartStep], onePercent, few);
         }
         else if (lookCase) framed = lookCovered;
         else if (!lightCase)
@@ -9540,8 +9458,8 @@ static bool SelfTestLuxury(App& app)
     std::shared_ptr<LuxuryScene> scene, shared;
     bool ok = true;
     // Every hall, each flat and curved. A start only tests the first: they share their passes,
-    // and building all nine keeps the wearer waiting for minutes.
-    static const int kHalls[] = { kRoomEnvLuxury, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon, kRoomEnvCyberpunk, kRoomEnvXeno,
+    // and building them all keeps the wearer waiting for minutes.
+    static const int kHalls[] = { kRoomEnvLuxury, kRoomEnvStudio, kRoomEnvLounge, kRoomEnvStarship, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon, kRoomEnvCyberpunk, kRoomEnvXeno,
                                    kRoomEnvWaifu, kRoomEnvDeco, kRoomEnvGothic, kRoomEnvTemplar, kRoomEnvPatriot, kRoomEnvLunar, kRoomEnvSamurai, kRoomEnvCrystal };
     const int halls = app.opt.selfTestOnly ? (int)std::size(kHalls) : 1;
     Log("SelfTestLuxury: %d of %d halls%s", halls, (int)std::size(kHalls), app.opt.selfTestOnly ? "" : " (--selftest runs them all)");
@@ -9552,7 +9470,7 @@ static bool SelfTestLuxury(App& app)
         snprintf(name, sizeof(name), "%s-%s", curved ? "curved" : "flat", env == kRoomEnvOpenAir ? "barn" : kRoomEnvNames[env]);
         const float width = 3.8f, height = width * (float)H / (float)W;
         RoomTheatre seat;
-        RoomTheatreSeat(env, kRoomSeatMiddle, seat);
+        if (!RoomHasSeats(env) || !RoomTheatreSeat(env, kRoomSeatMiddle, seat)) seat.distance = ScreenAnchor::distance;
         RoomInputs in;
         in.W = width; in.H = height; in.eye[2] = seat.distance; in.env = env;
         if (curved && !BuildCylinder(width, height, seat.distance, 1.0f, in.cyl)) { Log("SelfTestLuxury[%s]: FAIL cylinder", name); return false; }
@@ -9567,7 +9485,7 @@ static bool SelfTestLuxury(App& app)
         const float margin = kAmbiMargin * width;
         RoomEmitterLayout layout = RoomLayout(width, height, app.ambiW, app.ambiH);
         if (layout.count() == 0) { Log("SelfTestLuxury[%s]: SKIPPED - no emitter layout fits a %dx%d glow", name, app.ambiW, app.ambiH); continue; }
-        layout.coarse = kRoomCoarse;
+        layout.coarse = RoomHasSeats(env) ? kRoomCoarse : 0;
         std::vector<RoomEmitter> em;
         if (!BuildRoomEmitters(room, in.cyl, width, height, 0.5f * width + margin, 0.5f * height + margin, layout, em)) { Log("SelfTestLuxury[%s]: FAIL emitters", name); return false; }
         RoomView view;
@@ -11120,6 +11038,7 @@ static void RunFrameLoop(App& app)
         XrCompositionLayerQuad glowQuad{}, loadingQuad{};
         XrCompositionLayerProjection proj{ XR_TYPE_COMPOSITION_LAYER_PROJECTION };
         uint32_t compositedPanels = 0;
+        bool roomDrawsPanels = false;       // this frame's picture is one the panels are drawn into
         XrCompositionLayerProjectionView pviews[VIEWS];
         XrCompositionLayerDepthInfoKHR dinfo[VIEWS];
 
@@ -11272,8 +11191,8 @@ static void RunFrameLoop(App& app)
                 in.env = app.opt.roomEnv;
                 in.seat = app.opt.roomSeat;
                 roomInputs = in;
-                // The environment is in the key: the open air's room is larger, and the
-                // lounge's rug and the walls' lights are placed when the room is built.
+                // The environment is in the key: a hall's room is larger, and the
+                // walls' lights are placed when the room is built.
                 const float key[10] = { in.W, in.H, in.eye[0], in.eye[1], in.eye[2], std::isfinite(in.floorY) ? in.floorY : -999.0f,
                                         cylinder.curved ? cylinder.radius : 0.0f, (float)app.ambiH, (float)in.env, (float)in.seat };
                 bool changed = !room.valid && !roomRejected;
@@ -11358,7 +11277,7 @@ static void RunFrameLoop(App& app)
                     RoomInputs in = roomInputs;
                     Room other;
                     lux::Hall hall;
-                    if (seat == in.seat || !RoomTheatreSeat(in.env, seat, there)) continue;
+                    if (seat == in.seat || !RoomHasSeats(in.env) || !RoomTheatreSeat(in.env, seat, there)) continue;
                     if (in.cyl.curved && !BuildCylinder(in.W, in.H, there.distance, curveFraction, in.cyl)) continue;
                     in.eye[2] += there.distance - viewDistance; in.seat = seat;
                     if (BuildRoom(in, other) && lux::MakeHall(other, in.W, in.H, in.cyl, hall)) halls.push_back(hall);
@@ -11684,7 +11603,10 @@ static void RunFrameLoop(App& app)
                         roomLife.Fill(rc, room, activeLife, (float)dt, reset);
                         // Keep the panel face and casing in the same projection as the room.
                         if (projectionScreen)
+                        {
                             compositedPanels = app.controllerMenu.CopyVrexPanelPlanes(rc, screen.pose);
+                            roomDrawsPanels = true;
+                        }
                         memcpy(app.roomCbMapped + (size_t)ring * sizeof(RoomConstants), &rc, sizeof(rc));
                         roomCb = app.roomCbUp->GetGPUVirtualAddress() + (UINT64)ring * sizeof(RoomConstants);
                         ID3D12Resource* geometry = nullptr;
@@ -11732,7 +11654,7 @@ static void RunFrameLoop(App& app)
                         if (!RecordCurvedScreen(app, DESC_CURVE_MAIN, target.colorOut.Get(), cc, app.eyeOut.Get(), app.eimgs[eyeImage.index].texture, roomCb,
                                                 splitTimes ? timeBase : UINT_MAX, nullptr, roomEyePso, drawLuxury ? DESC_LUXURY_MAIN : DESC_STANDS_MAIN,
                                                 compositedPanels != 0))
-                        { splitDone = false; compositedPanels = 0; }
+                        { splitDone = false; compositedPanels = 0; roomDrawsPanels = false; }
                         drewRoom = roomFlat;
                     }
                     if (timed)
@@ -11947,7 +11869,7 @@ static void RunFrameLoop(App& app)
         {
             const bool drewPanelFaces = layerCount > 0 &&
                 layers[0] == reinterpret_cast<const XrCompositionLayerBaseHeader*>(&proj);
-            app.controllerMenu.Append(layers, layerCount, drewPanelFaces ? compositedPanels : 0);
+            app.controllerMenu.Append(layers, layerCount, drewPanelFaces ? compositedPanels : 0, drewPanelFaces && roomDrawsPanels);
         }
         if (app.controllerMenu.Error() != controllerError)
         {

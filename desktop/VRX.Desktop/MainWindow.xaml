@@ -176,7 +176,9 @@
       <DockPanel Margin="0,0,0,10">
        <TextBlock x:Name="EnvironmentValue" DockPanel.Dock="Right" Style="{StaticResource Value}" VerticalAlignment="Center" Margin="12,0,0,0"/>
        <TextBlock DockPanel.Dock="Left" Text="{l:Tr Environment}" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-       <ComboBox x:Name="EnvironmentList" SelectedIndex="0" SelectionChanged="EnvironmentChanged" ToolTip="{l:Tr EnvironmentTip}">
+       <ComboBox x:Name="EnvironmentList" SelectedIndex="1" SelectionChanged="EnvironmentChanged" ToolTip="{l:Tr EnvironmentTip}">
+        <!-- (The gaming room first: MainWindow.EnvironmentAt.) -->
+        <ComboBoxItem Content="{l:Tr EnvironmentStudio}"/>
         <ComboBoxItem Content="{l:Tr EnvironmentRoom}"/>
         <!-- The seatless cinema, hidden: the cinema with seats replaces it (Profile.EnvironmentCinema). -->
         <ComboBoxItem Content="{l:Tr EnvironmentCinema}" Visibility="Collapsed"/>
