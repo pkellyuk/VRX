@@ -229,7 +229,7 @@ inline void BuildXenoShell(Builder& b, const Hall& h)
         const uint32_t first = (uint32_t)b.mesh.v.size();
         for (int j = 0; j <= nv; j++) for (int i = 0; i <= nu; i++)
         {
-            auto at = [&](int x, int y) { return g[(size_t)std::min(std::max(y, 0), nv) * (nu + 1) + (size_t)std::min(std::max(x, 0), nu)]; };
+            auto at = [&](int x, int y) { return g[(size_t)Within(y, nv) * (nu + 1) + (size_t)Within(x, nu)]; };
             V3 n = Cross(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1));
             const V3 p = at(i, j), want = to(p);
             n = Len(n) > 1e-12f ? Norm(n) : Norm(want);

@@ -39,6 +39,10 @@ static const float kPi = 3.14159265358979f;
 // (std::fmin and fmax are calls to the CRT; the ray tracer makes billions.)
 inline float Min(float a, float b) { return a < b ? a : b; }
 inline float Max(float a, float b) { return a > b ? a : b; }
+// v held to 0..top. By value: MSVC 14.52 mixes up the references of std::min(std::max(v, 0), top)
+// in a lambda inlined several times in one expression, and reads through the wrong one (1.8.6's
+// crash in the Xeno cinema).
+inline int Within(int v, int top) { return v < 0 ? 0 : v > top ? top : v; }
 
 struct V3
 {

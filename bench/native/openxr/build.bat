@@ -16,7 +16,13 @@ if not exist "!VCVARS!" (
   echo ERROR: vcvars64.bat not found at !VCVARS!
   exit /b 1
 )
-call "!VCVARS!" >nul
+rem The toolset every test runs with. The one GitHub had by default (14.52) compiled 1.8.6's
+rem Xeno cinema wrongly, and it crashed; build-release.ps1 checks that a release has this one.
+call "!VCVARS!" -vcvars_ver=14.44 >nul
+if errorlevel 1 (
+  echo WARNING: the MSVC 14.44 toolset is not installed - using this Visual Studio's own
+  call "!VCVARS!" >nul
+)
 :vsready
 
 set INC=%~dp0include

@@ -12,7 +12,7 @@ param(
     [string]$SignedFiles = ''
 )
 $ErrorActionPreference = 'Stop'
-$version = '1.8.6'
+$version = '1.8.6.1'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 if (!$OutputRoot)
 {
@@ -52,6 +52,12 @@ function Build-Payload
         $env:VRX_NATIVE_OUT = $nativeOutput
         & cmd /c 'bench\native\openxr\build.bat --desktop'
         if ($LASTEXITCODE) { throw 'Native build failed' }
+        # The engine must come from the toolset it is tested with (see build.bat).
+        $exe = [IO.File]::ReadAllBytes((Join-Path $nativeOutput 'xrplayer.exe'))
+        $optional = [BitConverter]::ToInt32($exe, 60) + 24
+        $linker = '{0}.{1}' -f $exe[$optional + 2], $exe[$optional + 3]
+        if ($linker -ne '14.44') { throw "xrplayer.exe was built with MSVC $linker, not the tested 14.44" }
+        Write-Output "build-release: xrplayer.exe built with MSVC $linker"
         $env:LIB = ''
         & dotnet publish desktop/VRX.Desktop/VRX.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:CopyLocalQemu=false -o $payload
         if ($LASTEXITCODE) { throw 'Desktop publish failed' }

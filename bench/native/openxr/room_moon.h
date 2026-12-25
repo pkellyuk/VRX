@@ -596,7 +596,7 @@ inline void BuildMoonOutside(Builder& b, const Hall& h)
     const uint32_t base = (uint32_t)b.mesh.v.size();
     for (int j = 0; j <= nv; j++) for (int i = 0; i <= nu; i++)
     {
-        auto at = [&](int a, int c) { return p[(size_t)std::min(std::max(c, 0), nv) * (nu + 1) + std::min(std::max(a, 0), nu)]; };
+        auto at = [&](int a, int c) { return p[(size_t)Within(c, nv) * (nu + 1) + Within(a, nu)]; };
         V3 n = Norm(Cross(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)));
         if (n.y < 0) n = n * -1.0f;
         b.Add(at(i, j), n, shade[(size_t)j * (nu + 1) + i], 0);
