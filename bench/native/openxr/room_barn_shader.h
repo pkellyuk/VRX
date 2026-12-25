@@ -42,8 +42,8 @@ float3 SkyAt(float3 d, float now)
 }
 float3 ThemeMirror(float3 p, float3 r, float rough)
 {
-    float3 c = lerp(float3(0.060, 0.026, 0.010), float3(0.030, 0.012, 0.005), smoothstep(0, 0.6, -r.y));
-    c += WARM * 0.10 * smoothstep(0.1, 0.9, r.y);
+    float3 c = lerp(float3(0.060, 0.026, 0.010), float3(0.030, 0.012, 0.005), smoothstep(0, 0.6, -r.y)) * lerp(LAMPS, DAY, 0.4);
+    c += LAMPS * WARM * 0.10 * smoothstep(0.1, 0.9, r.y);
     if (r.x < -0.01)
     {
         float t = (-hall.x - p.x) / r.x;
@@ -51,9 +51,9 @@ float3 ThemeMirror(float3 p, float3 r, float rough)
         float soft = 0.05 + rough * t * 0.6, sill = extra[2].x + 0.22 + (extra[2].y - extra[2].x) * smoothstep(extra[2].z, extra[2].w, q.z);
         float open = smoothstep(-soft, soft, q.y - sill) * smoothstep(-soft, soft, hall.z - 0.2 - q.y) * smoothstep(-soft, soft, q.z - glowRect.w) * smoothstep(-soft, soft, extra[3].y - q.z);
         float3 d = normalize(r + float3(0, 0.02, 0));
-        c = lerp(c, (SkyBase(d) + float3(1.05, 0.40, 0.055) * exp(-abs(d.y) * 7.0) * 0.6) * 2.2, open);
+        c = lerp(c, (SkyBase(d) + float3(1.05, 0.40, 0.055) * exp(-abs(d.y) * 7.0) * 0.6) * 2.2 * DAY, open);
     }
-    return c * lampColour.w;
+    return c;
 }
 // A checked cloth in twill.
 float3 Tartan(float2 q, float foot)
@@ -68,7 +68,7 @@ float3 Tartan(float2 q, float foot)
 )HLSL";
 
 static const char* kBarnMaterialsHlsl = R"HLSL(
-    float now = misc.x, power = level * room, foot = max(fwidth(i.uv.x), fwidth(i.uv.y));
+    float now = misc.x, day = DAY * room, foot = max(fwidth(i.uv.x), fwidth(i.uv.y)); float3 power = LAMPS * room;
     if (OUTSIDE(mat))
     {
         float3 o;
@@ -106,7 +106,7 @@ static const char* kBarnMaterialsHlsl = R"HLSL(
             float3 c = lerp(float3(0.10, 0.115, 0.030), float3(0.50, 0.36, 0.12), saturate(i.uv.y * 0.8 + frac(seed * 5.1) * 0.35));
             o = Outside(c, normalize(float3(0, 1, 0) + SunDir()), i.p, v, dist, c * float3(3.0, 1.3, 0.35) * through * i.uv.y, now);
         }
-        emission = o * power * 2.7; albedo = 0; coat = 0;
+        emission = o * day * 2.7; albedo = 0; coat = 0;
     }
     else if (mat == 61 || mat == 3 || mat == 0 || mat == 6)
     {
@@ -168,8 +168,8 @@ static const char* kBarnMaterialsHlsl = R"HLSL(
         emission = float3(1.7, 0.80, 0.24) * (0.45 + 1.1 * smoothstep(0.0, 0.09, i.uv.y)) * power * 1.7;
     }
     else if (mat == 71) { float g = Noise2(i.uv * float2(4, 60)) * 0.5 + Noise2(i.uv * 40) * 0.5; albedo = float3(0.34, 0.135, 0.070) * (0.65 + 0.65 * g); gloss = 0.32; }
-    else if (mat == 72) { albedo = lerp(float3(0.150, 0.060, 0.360), float3(0.420, 0.210, 0.620), frac(seed * 7.1) * 0.6 + 0.4 * i.uv.x); gloss = 0.15; coat = 0; emission = albedo * power * 0.22; }
-    else if (mat == 49) { albedo = lerp(float3(0.045, 0.085, 0.020), float3(0.150, 0.165, 0.038), frac(seed * 3.3)) * (1 - 0.35 * saturate(1 - i.uv.y * 4)); gloss = 0.42; f0 = 0.04; emission = albedo * float3(1.2, 0.8, 0.4) * power * 0.22; }
+    else if (mat == 72) { albedo = lerp(float3(0.150, 0.060, 0.360), float3(0.420, 0.210, 0.620), frac(seed * 7.1) * 0.6 + 0.4 * i.uv.x); gloss = 0.15; coat = 0; emission = albedo * day * 0.22; }
+    else if (mat == 49) { albedo = lerp(float3(0.045, 0.085, 0.020), float3(0.150, 0.165, 0.038), frac(seed * 3.3)) * (1 - 0.35 * saturate(1 - i.uv.y * 4)); gloss = 0.42; f0 = 0.04; emission = albedo * float3(1.2, 0.8, 0.4) * day * 0.22; }
     else if (mat == 50) { float g = Noise2(i.uv * float2(60, 14)); albedo = float3(0.115, 0.072, 0.040) * lerp(0.5, 1.5, g); gloss = 0.2; }
     else if (mat == 51) { albedo = float3(0.76, 0.62, 0.35) * lerp(0.82, 1.1, frac(seed * 7.7)); gloss = 0.25; }
     else if (mat == 22) { albedo = 0.012; metal = float3(0.085, 0.070, 0.058); gloss = 0.48; }
@@ -183,7 +183,7 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
     // The lanterns' glass: the flame's glow in it, strongest at its edge, and a glint.
     float3 v = normalize(eye.xyz - i.p), n = normalize(i.n);
     float nv = abs(dot(n, v)), y = i.uv.y;
-    float power = lampColour.w * house.w * eye.w;
+    float3 power = LAMPS * house.w * eye.w;
     float3 c = float3(1.0, 0.46, 0.11) * (0.11 + 0.26 * pow(1 - nv, 2.5) + 0.10 * exp(-pow((y - 0.13) * 18, 2)));
     c += float3(1.0, 0.70, 0.35) * 0.10 * smoothstep(0.985, 1.0, nv);
     return float4(c * power * 3.6 * (0.95 + 0.05 * sin(misc.x * 7 + i.p.x * 9)), 0);

@@ -22,26 +22,15 @@ float3 SkyBase(float3 d)
     return d.y < 0 ? lerp(c, BELOW, smoothstep(0, 0.25, -d.y)) : c;
 }
 
-// A sea of cloud under the horizon, from its farthest bank to the nearest.
-float3 CloudSea(float3 col, float az, float el, float now)
+// The cloudscape in direction d (room_vista.h DrawVista): its light, and what it lets through.
+float4 Vista(float3 d)
 {
-    [loop] for (int b = 0; b < 6; b++)
-    {
-        float near = b / 5.0, base = lerp(0.012, -0.36, near * near), amp = lerp(0.055, 0.20, near), f = lerp(1.55, 0.42, near);
-        if (el > base + amp) continue;
-        float2 uv = float2(az * f + b * 0.377 + now * 0.0004 * (1 + 2 * near), el * f * 1.55 + b * 0.231);
-        float4 c = colourMap.Sample(wrap, float3(uv, 4));
-        float2 slope = normalMap.Sample(wrap, float3(uv, 4)).xy * 2 - 1;
-        float roll = colourMap.Sample(wrap, float3(az * f * 0.45 + b * 0.61, 0.13 * b, 4)).b;
-        float under = base + amp * (1.35 * (roll - 0.36) + 0.75 * c.r) - el, dens = smoothstep(0, lerp(0.006, 0.020, near), under);
-        float2 l = normalize(float2(SUN_AZ - az, SUN_EL + 0.30 - el));
-        float toward = c.r - colourMap.Sample(wrap, float3(uv + float2(l.x, l.y * 1.55) * f * 0.045, 4)).r;
-        float lit = saturate(0.10 + 0.22 * dot(slope, l) + 0.70 * toward + 1.25 * c.r), edge = exp(-max(under, 0) / lerp(0.012, 0.035, near));
-        float warm = exp(-abs(az - SUN_AZ) * 1.5);
-        float3 cc = lerp(lerp(SEA_FAR, SEA_NEAR, near), lerp(SEA_LIGHT, SEA_SUN, warm), lit * lerp(0.80, 0.70, near)) + SEA_EDGE * edge * (0.10 + 0.55 * warm) * lit;
-        col = lerp(col, lerp(cc, col, 0.45 * (1 - near) * (1 - near)), dens);
-    }
-    return col;
+    float el = asin(clamp(d.y, -1, 1));
+    float2 uv = float2(atan2(-d.x, -d.z) / (2 * PI) + 0.5, 0.5 - 0.5 * sign(el) * sqrt(abs(el) / (0.5 * PI)));
+    float2 x = ddx(uv), y = ddy(uv);
+    x.x -= round(x.x); y.x -= round(y.x);
+    float4 c = vista.SampleGrad(wrap, uv, x, y);
+    return float4(c.rgb * 1.6, c.a);
 }
 
 // Something outside, lit by the low sun and the violet sky, with the air before it.

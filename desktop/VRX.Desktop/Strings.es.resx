@@ -335,7 +335,7 @@
     <value>Entorno</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Dónde está la pantalla. Sala (predeterminada): la sala sencilla, limpia y tranquila, con paredes de cristal, reflejos y una luz que eliges más abajo. Cine en el granero: un granero de madera abierto al atardecer, con guirnaldas de luces, faroles, balas de heno y butacas de cuero marrón frente a un campo dorado. Salón: un cine en casa, con suelo de roble y alfombra, paredes con paneles y dos lámparas a cada lado, focos en el techo (todos iluminados por la luz de la sala) y listones de madera detrás de la pantalla. Cine con butacas: un cine con filas escalonadas de butacas a tu alrededor, cortinas de terciopelo, marco negro alrededor de la pantalla, moqueta estampada con luces de escalón en los pasillos y apliques en las paredes iluminados por la luz de la sala; elige tu butaca más abajo, lo que fija a qué distancia está la pantalla. Cine de la mazmorra: una sala de piedra abovedada con lámparas de araña, fuegos, estandartes, gárgolas y rayos de luna por ventanales altos. Infierno: un cine en una caverna de roca oscura con fuegos y ríos de lava. Cine neón cyberpunk: butacas escalonadas, luces cian y magenta, paneles acústicos y pantallas urbanas. Cine de nave espacial: butacas escalonadas entre mamparos metálicos, costillas iluminadas y ventanales con estrellas y un planeta azul. Sala del futuro: un salón sobre las nubes, con líneas cian brillantes y una ciudad flotante al otro lado. Cielo: mármol crema y oro bajo un anillo de cielo, con islas flotantes tras los arcos. Cine de la base lunar: un cine en una base de la Luna, con vistas a la Tierra, un traje espacial y butacas negras. Cine privado de lujo: una sala privada de nogal color miel y damasco rojo, con embocadura tallada, filas de butacas reclinables de cuero rojo, lámparas de globo y un techo estrellado. En el granero, la mazmorra, el infierno, la sala del futuro, el cielo, la base lunar y el cine de lujo, la luz de la sala regula las lámparas y las filas están a 4,6, 6,5 y 8,4 m de la pantalla; tardan unos segundos en cargarse. Todos se iluminan con la imagen igual que la sala, y el control "Sala" fija cuánto reflejan sus superficies. Elegir uno con la sala desactivada activa la sala. No disponible con "La pantalla sigue mi cabeza". Se aplica al momento; se guarda por juego.</value>
+    <value>Dónde está la pantalla. Sala (predeterminada): la sala sencilla, limpia y tranquila, con paredes de cristal, reflejos y una luz que eliges más abajo. Cine en el granero: un granero de madera abierto al atardecer, con guirnaldas de luces, faroles, balas de heno y butacas de cuero marrón frente a un campo dorado. Salón: un cine en casa, con suelo de roble y alfombra, paredes con paneles y dos lámparas a cada lado, focos en el techo (todos iluminados por la luz de la sala) y listones de madera detrás de la pantalla. Cine con butacas: un cine con filas escalonadas de butacas a tu alrededor, cortinas de terciopelo, marco negro alrededor de la pantalla, moqueta estampada con luces de escalón en los pasillos y apliques en las paredes iluminados por la luz de la sala; elige tu butaca más abajo, lo que fija a qué distancia está la pantalla. Cine de la mazmorra: una sala de piedra abovedada con lámparas de araña, fuegos, estandartes, gárgolas y rayos de luna por ventanales altos. Infierno: un cine en una caverna de roca oscura con fuegos y ríos de lava. Cine neón cyberpunk: madera oscura perfilada con neón rojo y verde, farolillos de papel, bambú y un ventanal sobre nubes a la luz de las estrellas. Cine de nave espacial: butacas escalonadas entre mamparos metálicos, costillas iluminadas y ventanales con estrellas y un planeta azul. Sala del futuro: un salón sobre las nubes, con líneas cian brillantes y un mar de nubes al atardecer al otro lado. Cielo: mármol crema y oro bajo un anillo de cielo, con un sol radiante sobre las nubes tras los arcos. Cine de la base lunar: un cine en una base de la Luna, con vistas a la Tierra, un traje espacial y butacas negras. Cine xeno: una sala biomecánica oscura de costillas, cables y frascos con especímenes, con una criatura dormida sobre el anillo del techo. Cine waifu: neón rosa, flores de cerezo, farolillos de papel y una figura en kimono. Cine art déco: mármol negro, abanicos dorados y terciopelo burdeos. Cine gótico: bóvedas de piedra oscura, vidrio rojo, gárgolas y velas. Cine de los templarios: una sala de arenisca con caballeros y estandartes blancos. Cine patriota: caoba, columnas azules, un águila de bronce y un techo de estrellas. Cine del Año Nuevo chino: farolillos de seda, dragones dorados, flores de ciruelo y una cabeza de león. Cine samurái: madera y biombos de papel, una armadura, espadas y un arce rojo. Cine de cristal: mármol violeta, nervios dorados, cuarzo luminoso y una lámpara de cristal. Cine privado de lujo: una sala privada de nogal color miel y damasco rojo, con embocadura tallada, filas de butacas reclinables de cuero rojo, lámparas de globo y un techo estrellado. En el granero, la mazmorra, el infierno, la sala del futuro, el cielo, la base lunar, el cine neón, el cine xeno, los ocho cines que le siguen y el cine de lujo, la luz de la sala regula las lámparas y las filas están a 4,6, 6,5 y 8,4 m de la pantalla; tardan unos segundos en cargarse. Todos se iluminan con la imagen igual que la sala, y el control "Sala" fija cuánto reflejan sus superficies. Solo pantalla: sin sala, solo la pantalla. Elegir uno con la sala desactivada activa la sala. No disponible con "La pantalla sigue mi cabeza". Se aplica al momento; se guarda por juego.</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
     <value>Sala (predeterminada)</value>
@@ -376,6 +376,36 @@
   <data name="EnvironmentMoon" xml:space="preserve">
     <value>Cine de la base lunar</value>
   </data>
+  <data name="EnvironmentXeno" xml:space="preserve">
+    <value>Cine xeno</value>
+  </data>
+  <data name="EnvironmentWaifu" xml:space="preserve">
+    <value>Cine waifu</value>
+  </data>
+  <data name="EnvironmentDeco" xml:space="preserve">
+    <value>Cine art déco</value>
+  </data>
+  <data name="EnvironmentGothic" xml:space="preserve">
+    <value>Cine gótico</value>
+  </data>
+  <data name="EnvironmentTemplar" xml:space="preserve">
+    <value>Cine de los templarios</value>
+  </data>
+  <data name="EnvironmentPatriot" xml:space="preserve">
+    <value>Cine patriota</value>
+  </data>
+  <data name="EnvironmentLunar" xml:space="preserve">
+    <value>Cine del Año Nuevo chino</value>
+  </data>
+  <data name="EnvironmentSamurai" xml:space="preserve">
+    <value>Cine samurái</value>
+  </data>
+  <data name="EnvironmentCrystal" xml:space="preserve">
+    <value>Cine de cristal</value>
+  </data>
+  <data name="EnvironmentNone" xml:space="preserve">
+    <value>Solo pantalla (sin sala)</value>
+  </data>
   <data name="Seat" xml:space="preserve">
     <value>Butaca</value>
   </data>
@@ -406,7 +436,7 @@
     <value>Sala — paredes iluminadas por la pantalla</value>
   </data>
   <data name="RoomTip" xml:space="preserve">
-    <value>Te coloca en una sala oscura cuyas paredes, suelo y techo se iluminan con la imagen y el Ambilight, como un televisor o una pantalla de cine en una sala a oscuras. 0 es desactivado; los valores más altos aclaran las paredes, que así reflejan más; entre 30 y 60 % parece un cine. Con la sala activada, el color del mundo pasa a ser la luz de sala y la pantalla se mantiene nivelada (un suelo inclinado se sentiría raro). No disponible con "La pantalla sigue mi cabeza". El entorno de arriba la convierte en cine, salón u otro lugar. El cristal, los reflejos y la luz de la sala están más abajo. Se aplica al momento; se guarda por juego.</value>
+    <value>Te coloca en una sala oscura cuyas paredes, suelo y techo se iluminan con la imagen y el Ambilight, como un televisor o una pantalla de cine en una sala a oscuras. 0 desactiva la sala básica y deja solo la pantalla, y atenúa al máximo cualquier otro entorno; los valores más altos aclaran las paredes, que así reflejan más; entre 30 y 60 % parece un cine. Con la sala activada, el color del mundo pasa a ser la luz de sala y la pantalla se mantiene nivelada (un suelo inclinado se sentiría raro). No disponible con "La pantalla sigue mi cabeza". El entorno de arriba la convierte en cine, salón u otro lugar. La luz de la sala está justo debajo; el cristal y los reflejos, más abajo. Se aplica al momento; se guarda por juego.</value>
   </data>
   <data name="GlassWalls" xml:space="preserve">
     <value>Paredes de cristal</value>
@@ -424,7 +454,7 @@
     <value>Luz de la sala</value>
   </data>
   <data name="RoomLightTip" xml:space="preserve">
-    <value>Un panel de luz suave en el techo, justo encima y detrás de ti, para que la sala siga viéndose cuando la imagen es oscura. Cuánto la recogen las paredes depende de lo claras que sean (el control "Sala"). En el cine controla los apliques de pared y las luces de los pasillos; en el salón, los focos y las lámparas de pared. En las salas temáticas también atenúa llamas, lava, neones y pantallas. Estas luces decorativas también responden al control "Sala". 0 es apagada. Se aplica al momento; se guarda por juego.</value>
+    <value>Un panel de luz suave en el techo, justo encima y detrás de ti, para que la sala siga viéndose cuando la imagen es oscura. Cuánto la recogen las paredes depende de lo claras que sean (el control "Sala"). En el cine controla los apliques de pared y las luces de los pasillos; en el salón, los focos y las lámparas de pared. En las salas temáticas también atenúa llamas, lava, neones y pantallas. Estas luces decorativas también responden al control "Sala". La vista exterior de una sala temática sigue iluminada al atenuar sus lámparas. 0 es apagada. Se aplica al momento; se guarda por juego.</value>
   </data>
   <data name="LightColour" xml:space="preserve">
     <value>Color de la luz</value>
@@ -1296,7 +1326,7 @@ No se puede deshacer. Los juegos que aún no has configurado siguen partiendo de
     <value>Entorno y butacas</value>
   </data>
   <data name="RoomCategorySurfaces" xml:space="preserve">
-    <value>Superficies e iluminación</value>
+    <value>Superficies</value>
   </data>
   <data name="RoomCategoryMusic" xml:space="preserve">
     <value>Visualizaciones musicales</value>

@@ -125,13 +125,16 @@ public sealed class Profile
     // air (a barn), 3 a lounge. Glass and reflections are the room's own. Shown while the Room slider is above 0. The seatless cinema (1) is hidden
     // from the list - the cinema with seats (4) replaces it - and a profile saved with it
     // opens in the cinema with seats (Shown); the engine still draws it.
-    // Cyberpunk (7) and Starship (8) use the theatre's tiered seating and seat distance.
+    // Starship (8) uses the theatre's tiered seating and seat distance.
     // The halls (IsHall, XLUXURY.md) - the luxury theatre, Hell, the Future Room, Heaven, the
-    // open air's barn, the moonbase and the dungeon - have three rows of their own.
-    public const int EnvironmentRoom = 0, EnvironmentCinema = 1, EnvironmentOpenAir = 2, EnvironmentLounge = 3, EnvironmentTheatre = 4, EnvironmentDungeon = 5, EnvironmentHell = 6, EnvironmentCyberpunk = 7, EnvironmentStarship = 8, EnvironmentFuture = 9, EnvironmentLuxury = 10, EnvironmentHeaven = 11, EnvironmentMoon = 12, EnvironmentCount = 13;
-    public static bool HasSeats(int environment) => environment is EnvironmentTheatre or EnvironmentCyberpunk or EnvironmentStarship || IsHall(environment);
+    // open air's barn, the moonbase, the dungeon, the neon and the xeno cinema, and the eight themed cinemas from 14 on - have three rows of their own.
+    public const int EnvironmentRoom = 0, EnvironmentCinema = 1, EnvironmentOpenAir = 2, EnvironmentLounge = 3, EnvironmentTheatre = 4, EnvironmentDungeon = 5, EnvironmentHell = 6, EnvironmentCyberpunk = 7, EnvironmentStarship = 8, EnvironmentFuture = 9, EnvironmentLuxury = 10, EnvironmentHeaven = 11, EnvironmentMoon = 12, EnvironmentXeno = 13, EnvironmentWaifu = 14, EnvironmentDeco = 15, EnvironmentGothic = 16, EnvironmentTemplar = 17, EnvironmentPatriot = 18, EnvironmentLunar = 19, EnvironmentSamurai = 20, EnvironmentCrystal = 21, EnvironmentNone = 22, EnvironmentCount = 23;
+    // 22 is no room at all, just the screen: the engine is told the plain room at 0.
+    // In every other environment but the plain room, 0 only dims (RoomShown; xrapp5.cpp has the same rule).
+    public static bool RoomShown(int environment, double room) => environment != EnvironmentNone && (environment != EnvironmentRoom || Math.Round(room) > 0);
+    public static bool HasSeats(int environment) => environment is EnvironmentTheatre or EnvironmentStarship || IsHall(environment);
     // The halls: modelled in full, each with the luxury theatre's three rows (room.h RoomIsHall).
-    public static bool IsHall(int environment) => environment is EnvironmentLuxury or EnvironmentHell or EnvironmentFuture or EnvironmentHeaven or EnvironmentOpenAir or EnvironmentMoon or EnvironmentDungeon;
+    public static bool IsHall(int environment) => environment is EnvironmentLuxury or EnvironmentHell or EnvironmentFuture or EnvironmentHeaven or EnvironmentOpenAir or EnvironmentMoon or EnvironmentDungeon or EnvironmentCyberpunk or EnvironmentXeno or (>= EnvironmentWaifu and <= EnvironmentCrystal);
     public int RoomEnvironment { get; set; }
 
     // The environment the list shows for a saved one: the hidden seatless cinema becomes the
@@ -224,7 +227,7 @@ public sealed class Profile
         RecenterKey is > 0 and < 255 && MenuKey is > 0 and < 255 && RecenterKey != MenuKey && Gpus.ValidId(DepthGpu);
     private static bool Range(double value, double min, double max) => double.IsFinite(value) && value >= min && value <= max;
     public string Control(uint recenter, uint menu, bool stop) => FormattableString.Invariant(
-        $"VRX 21 {Width:F3} {Distance:F3} {Height:F3} {Horizontal:F3} {Strength:F3} {(Follow ? 1 : 0)} {(Stereo ? 1 : 0)} {(AutoDismiss ? 1 : 0)} {RecenterKey} {MenuKey} {recenter} {menu} {(stop ? 1 : 0)} {(ForegroundRefinement ? 1 : 0)} {(MatchFrameToDepth ? 1 : 0)} {(FastDepthModel ? 1 : 0)} {(SteadyDepth ? 1 : 0)} {(FuseModels ? 1 : 0)} {(DelayToDepth && !MatchFrameToDepth ? 1 : 0)} {(SubpixelWarp ? 1 : 0)} {ScreenCurve} {(Ambilight ? 1 : 0)} {AmbilightStrength} {(TryParseColor(WorldColor, out int world) ? world : 0)} {Room} {RoomGlass} {RoomReflections} {RoomLight} {(TryParseColor(RoomLightColor, out int light) ? light : 0xFFB46B)} {EdgeFlatten} {(EdgeSteps ? 1 : 0)} {EdgeStepMin} {WidenNear} {(ThinParts ? 1 : 0)} {(SharpenEdges ? 1 : 0)} {(ShowDepthMap ? 1 : 0)} {(BackLayer ? 1 : 0)} {RoomEnvironment} {RoomSeat} {LifeFlags} {VisualPreset} {CreatureSpecies} {CreatureCount} {EffectsBrightness} {ParticleDensity} {EffectiveVisualLayers} {MusicReactivity} {(BeamReactions ? 1 : 0)} {(Vrex ? 1 : 0)}\n");
+        $"VRX 21 {Width:F3} {Distance:F3} {Height:F3} {Horizontal:F3} {Strength:F3} {(Follow ? 1 : 0)} {(Stereo ? 1 : 0)} {(AutoDismiss ? 1 : 0)} {RecenterKey} {MenuKey} {recenter} {menu} {(stop ? 1 : 0)} {(ForegroundRefinement ? 1 : 0)} {(MatchFrameToDepth ? 1 : 0)} {(FastDepthModel ? 1 : 0)} {(SteadyDepth ? 1 : 0)} {(FuseModels ? 1 : 0)} {(DelayToDepth && !MatchFrameToDepth ? 1 : 0)} {(SubpixelWarp ? 1 : 0)} {ScreenCurve} {(Ambilight ? 1 : 0)} {AmbilightStrength} {(TryParseColor(WorldColor, out int world) ? world : 0)} {(RoomEnvironment == EnvironmentNone ? 0 : Room)} {RoomGlass} {RoomReflections} {RoomLight} {(TryParseColor(RoomLightColor, out int light) ? light : 0xFFB46B)} {EdgeFlatten} {(EdgeSteps ? 1 : 0)} {EdgeStepMin} {WidenNear} {(ThinParts ? 1 : 0)} {(SharpenEdges ? 1 : 0)} {(ShowDepthMap ? 1 : 0)} {(BackLayer ? 1 : 0)} {(RoomEnvironment == EnvironmentNone ? EnvironmentRoom : RoomEnvironment)} {RoomSeat} {LifeFlags} {VisualPreset} {CreatureSpecies} {CreatureCount} {EffectsBrightness} {ParticleDensity} {EffectiveVisualLayers} {MusicReactivity} {(BeamReactions ? 1 : 0)} {(Vrex ? 1 : 0)}\n");
 }
 
 public sealed class ProfileStore(string root)

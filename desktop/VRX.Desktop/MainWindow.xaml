@@ -191,6 +191,16 @@
         <ComboBoxItem Content="{l:Tr EnvironmentLuxury}"/>
         <ComboBoxItem Content="{l:Tr EnvironmentHeaven}"/>
         <ComboBoxItem Content="{l:Tr EnvironmentMoon}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentXeno}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentWaifu}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentDeco}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentGothic}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentTemplar}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentPatriot}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentLunar}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentSamurai}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentCrystal}"/>
+        <ComboBoxItem Content="{l:Tr EnvironmentNone}"/>
        </ComboBox>
       </DockPanel>
       <DockPanel x:Name="SeatRow" Margin="0,0,0,10" Visibility="Collapsed">
@@ -204,13 +214,23 @@
       </DockPanel>
       <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" x:Name="RoomValue"/><TextBlock x:Name="RoomLabel" Style="{StaticResource Label}" Text="{l:Tr RoomLabel}"/></DockPanel>
       <Slider x:Name="RoomSlider" Minimum="0" Maximum="100" Value="0" ValueChanged="SettingsChanged" ToolTip="{l:Tr RoomTip}"/>
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel>
+        <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" x:Name="LightValue"/><TextBlock x:Name="LightLabel" Style="{StaticResource Label}" Text="{l:Tr RoomLight}"/></DockPanel>
+        <Slider x:Name="LightSlider" Minimum="0" Maximum="100" Value="0" ValueChanged="SettingsChanged" ToolTip="{l:Tr RoomLightTip}"/>
+       </StackPanel>
+       <StackPanel Grid.Column="2">
+        <TextBlock Text="{l:Tr LightColour}" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+        <ComboBox x:Name="LightColourList" SelectionChanged="SettingsChanged" ToolTip="{l:Tr LightColourTip}"/>
+       </StackPanel>
+      </Grid>
        </StackPanel>
       </Expander>
       <Expander x:Name="RoomSurfacesCategory" Header="{l:Tr RoomCategorySurfaces}" IsExpanded="False">
        <StackPanel>
       <Grid Margin="26,0,0,0">
        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
-       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
        <StackPanel>
         <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" x:Name="GlassValue"/><TextBlock x:Name="GlassLabel" Style="{StaticResource Label}" Text="{l:Tr GlassWalls}"/></DockPanel>
         <Slider x:Name="GlassSlider" Minimum="0" Maximum="100" Value="0" ValueChanged="SettingsChanged" ToolTip="{l:Tr GlassTip}"/>
@@ -218,14 +238,6 @@
        <StackPanel Grid.Column="2">
         <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" x:Name="ReflectValue"/><TextBlock x:Name="ReflectLabel" Style="{StaticResource Label}" Text="{l:Tr Reflections}"/></DockPanel>
         <Slider x:Name="ReflectSlider" Minimum="0" Maximum="100" Value="0" ValueChanged="SettingsChanged" ToolTip="{l:Tr ReflectTip}"/>
-       </StackPanel>
-       <StackPanel Grid.Row="1">
-        <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" x:Name="LightValue"/><TextBlock x:Name="LightLabel" Style="{StaticResource Label}" Text="{l:Tr RoomLight}"/></DockPanel>
-        <Slider x:Name="LightSlider" Minimum="0" Maximum="100" Value="0" ValueChanged="SettingsChanged" ToolTip="{l:Tr RoomLightTip}"/>
-       </StackPanel>
-       <StackPanel Grid.Row="1" Grid.Column="2">
-        <TextBlock Text="{l:Tr LightColour}" Style="{StaticResource Label}" Margin="0,0,0,4"/>
-        <ComboBox x:Name="LightColourList" SelectionChanged="SettingsChanged" ToolTip="{l:Tr LightColourTip}"/>
        </StackPanel>
       </Grid>
        </StackPanel>

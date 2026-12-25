@@ -85,7 +85,7 @@ if errorlevel 1 (
 )
 rem No onnxruntime.lib: xrapp5 loads the engine folder's onnxruntime.dll by full path
 rem (LoadOnnxRuntime), so the older copy Windows keeps in System32 is never used.
-cl /nologo /std:c++20 /EHsc /O2 /W3 /I"%INC%" /I"%ORTINC%" /Fo"%OUT%\\" /Fe"%OUT%\%APP5_NAME%.exe" "%~dp0xrapp5.cpp" "%OUT%\xrplayer.res" ^
+cl /nologo /std:c++20 /bigobj /EHsc /O2 /W3 /I"%INC%" /I"%ORTINC%" /Fo"%OUT%\\" /Fe"%OUT%\%APP5_NAME%.exe" "%~dp0xrapp5.cpp" "%OUT%\xrplayer.res" ^
    /link d3d12.lib d3d11.lib dxgi.lib dxguid.lib d3dcompiler.lib ole32.lib windowscodecs.lib windowsapp.lib user32.lib dwmapi.lib shcore.lib
 if errorlevel 1 (
   echo BUILD FAILED ^(xrapp5^)

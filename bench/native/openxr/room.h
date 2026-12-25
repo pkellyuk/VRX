@@ -142,16 +142,16 @@ static const float kRoomReflFootMax = 0.1f;     // the reflected screen's soft e
 // in the eye pass (RoomEnvSurface), all box-filtered over each pixel's footprint like the
 // finish. The room's Glass and Reflections belong to the room alone. The modelled halls
 // (RoomIsHall) are meshes with their own light and renderer: see below.
-static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvFuture = 9, kRoomEnvLuxury = 10, kRoomEnvHeaven = 11, kRoomEnvMoon = 12, kRoomEnvCount = 13;
-static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship", "future-room", "luxury", "heaven", "moonbase" };
+static const int kRoomEnvRoom = 0, kRoomEnvCinema = 1, kRoomEnvOpenAir = 2, kRoomEnvLounge = 3, kRoomEnvTheatre = 4, kRoomEnvDungeon = 5, kRoomEnvHell = 6, kRoomEnvCyberpunk = 7, kRoomEnvStarship = 8, kRoomEnvFuture = 9, kRoomEnvLuxury = 10, kRoomEnvHeaven = 11, kRoomEnvMoon = 12, kRoomEnvXeno = 13, kRoomEnvWaifu = 14, kRoomEnvDeco = 15, kRoomEnvGothic = 16, kRoomEnvTemplar = 17, kRoomEnvPatriot = 18, kRoomEnvLunar = 19, kRoomEnvSamurai = 20, kRoomEnvCrystal = 21, kRoomEnvCount = 22;
+static const char* const kRoomEnvNames[kRoomEnvCount] = { "room", "cinema", "open air", "lounge", "theatre", "dungeon", "hell", "cyberpunk", "starship", "future-room", "luxury", "heaven", "moonbase", "xeno", "waifu", "deco", "gothic", "templar", "patriot", "lunar", "samurai", "crystal" };
 // The environments that are modelled halls (room_luxury.h, room_hell.h, room_next.h), with their own rows of recliners.
-inline bool RoomIsHall(int environment) { return environment==kRoomEnvLuxury || environment==kRoomEnvHell || environment==kRoomEnvFuture || environment==kRoomEnvOpenAir || environment==kRoomEnvDungeon || environment==kRoomEnvHeaven || environment==kRoomEnvMoon; }
-inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || environment==kRoomEnvCyberpunk || environment==kRoomEnvStarship || RoomIsHall(environment); }
+inline bool RoomIsHall(int environment) { return environment==kRoomEnvLuxury || environment==kRoomEnvHell || environment==kRoomEnvFuture || environment==kRoomEnvOpenAir || environment==kRoomEnvDungeon || environment==kRoomEnvHeaven || environment==kRoomEnvMoon || environment==kRoomEnvCyberpunk || environment==kRoomEnvXeno || (environment>=kRoomEnvWaifu && environment<=kRoomEnvCrystal); }
+inline bool RoomHasSeats(int environment) { return environment==kRoomEnvTheatre || environment==kRoomEnvStarship || RoomIsHall(environment); }
 // Metres a hall's crown stands over the luxury theatre's: a cavern's stalactites, a dome's ring lamp,
 // a barn's trusses and a vault's chandeliers need the room.
 inline float RoomHallMore(int environment)
 {
-    return environment==kRoomEnvDungeon ? 1.60f : environment==kRoomEnvHell || environment==kRoomEnvHeaven ? 0.75f : environment==kRoomEnvOpenAir ? 0.60f : environment==kRoomEnvFuture ? 0.45f : environment==kRoomEnvMoon ? 0.70f : 0.0f;
+    return environment==kRoomEnvDungeon ? 1.60f : environment==kRoomEnvHell || environment==kRoomEnvHeaven ? 0.75f : environment==kRoomEnvOpenAir ? 0.60f : environment==kRoomEnvFuture ? 0.45f : environment==kRoomEnvMoon ? 0.70f : environment==kRoomEnvCyberpunk ? 0.30f : environment==kRoomEnvXeno ? 0.95f : environment==kRoomEnvWaifu ? 0.34f : environment==kRoomEnvDeco ? 0.42f : environment==kRoomEnvGothic ? 1.60f : environment==kRoomEnvTemplar ? 1.60f : environment==kRoomEnvPatriot ? 0.50f : environment==kRoomEnvLunar ? 0.55f : environment==kRoomEnvSamurai ? 0.45f : environment==kRoomEnvCrystal ? 1.10f : 0.0f;
 }
 // Each face's colour by environment (front, left, right, floor, ceiling, back), linear.
 static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
@@ -169,8 +169,8 @@ static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
     { { .34f,.27f,.20f }, { .36f,.29f,.22f }, { .36f,.29f,.22f }, { .24f,.19f,.15f }, { .20f,.17f,.14f }, { .36f,.29f,.22f } },
     // hell: red-black basalt, likewise
     { { .34f,.13f,.11f }, { .40f,.17f,.13f }, { .40f,.17f,.13f }, { .26f,.16f,.14f }, { .21f,.055f,.045f }, { .40f,.17f,.13f } },
-    // cyberpunk: midnight acoustic panelling, blue-black seating, cyan and pink light
-    { { .16f,.17f,.30f }, { .22f,.25f,.40f }, { .22f,.25f,.40f }, { .16f,.19f,.27f }, { .14f,.17f,.26f }, { .22f,.25f,.40f } },
+    // cyberpunk: near-black timber, likewise
+    { { .05f,.04f,.04f }, { .08f,.055f,.05f }, { .08f,.055f,.05f }, { .06f,.045f,.04f }, { .04f,.035f,.035f }, { .08f,.055f,.05f } },
     // starship: cool brushed alloy bulkheads, dark technical flooring
     { { .35f,.43f,.51f }, { .56f,.65f,.73f }, { .56f,.65f,.73f }, { .20f,.26f,.33f }, { .42f,.49f,.58f }, { .56f,.65f,.73f } },
     // Future Room: a violet hull, likewise
@@ -181,6 +181,24 @@ static const float kRoomEnvTint[kRoomEnvCount][6][3] = {
     // heaven: cream marble. moonbase: gunmetal. (Likewise only until their halls are built.)
     { { .62f,.56f,.48f }, { .62f,.56f,.48f }, { .62f,.56f,.48f }, { .55f,.49f,.42f }, { .60f,.56f,.52f }, { .62f,.56f,.48f } },
     { { .11f,.11f,.12f }, { .13f,.13f,.14f }, { .13f,.13f,.14f }, { .09f,.09f,.10f }, { .10f,.10f,.11f }, { .13f,.13f,.14f } },
+    // xeno: dark bronze and cable, likewise.
+    { { .07f,.06f,.05f }, { .10f,.08f,.065f }, { .10f,.08f,.065f }, { .06f,.05f,.045f }, { .07f,.06f,.05f }, { .10f,.08f,.065f } },
+    // waifu: near-black timber.
+    { { .07f,.06f,.05f }, { .10f,.08f,.065f }, { .10f,.08f,.065f }, { .06f,.05f,.045f }, { .07f,.06f,.05f }, { .10f,.08f,.065f } },
+    // art deco, likewise.
+    { { .05f,.035f,.025f }, { .05f,.035f,.025f }, { .05f,.035f,.025f }, { .05f,.035f,.025f }, { .05f,.035f,.025f }, { .05f,.035f,.025f } },
+    // gothic, likewise.
+    { { .10f,.08f,.07f }, { .10f,.08f,.07f }, { .10f,.08f,.07f }, { .10f,.08f,.07f }, { .10f,.08f,.07f }, { .10f,.08f,.07f } },
+    // Templar, likewise.
+    { { .20f,.15f,.11f }, { .20f,.15f,.11f }, { .20f,.15f,.11f }, { .20f,.15f,.11f }, { .20f,.15f,.11f }, { .20f,.15f,.11f } },
+    // patriot, likewise.
+    { { .08f,.05f,.04f }, { .08f,.05f,.04f }, { .08f,.05f,.04f }, { .08f,.05f,.04f }, { .08f,.05f,.04f }, { .08f,.05f,.04f } },
+    // new year, likewise.
+    { { .13f,.03f,.025f }, { .13f,.03f,.025f }, { .13f,.03f,.025f }, { .13f,.03f,.025f }, { .13f,.03f,.025f }, { .13f,.03f,.025f } },
+    // samurai, likewise.
+    { { .10f,.04f,.03f }, { .10f,.04f,.03f }, { .10f,.04f,.03f }, { .10f,.04f,.03f }, { .10f,.04f,.03f }, { .10f,.04f,.03f } },
+    // crystal, likewise.
+    { { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f }, { .14f,.12f,.20f } }
 };
 // THE THEATRE (xenvironments-cinema, XENV.md "Cinema with seats"): the cinema's walls round
 // tiered rows of seats, and you in one of them. Your seat - front, middle or rear - sets the
@@ -2396,12 +2414,12 @@ inline bool RoomEnvSurface(const RoomConstants& rc, int face, float u, float v, 
     const float decorationGain=RoomDecorationGain(rc);
     float fixtureLight[3]{};
     for(int ch=0;ch<3;ch++) fixtureLight[ch]=rc.lightL[ch]/kRoomLightMax*std::clamp(rc.rhoWall/kRoomMaxAlbedo,0.0f,1.0f);
-    if (env == kRoomEnvCyberpunk || env == kRoomEnvStarship)
+    if (env == kRoomEnvStarship)
     {
         const float a = face == kFaceFront ? s : (face == kFaceLeft || face == kFaceRight ? p[2] : p[0]);
         const float b = face == kFaceFloor || face == kFaceCeiling ? p[2] : p[1];
         const float floorReference=rc.standsRows>0 ? rc.standsT0+float(rc.viewerRow)*rc.standsRiser : rc.yF;
-        const int detail = FutureSurface(env,face,a,b,floorReference,fa,fb,d[0],d[1],d[2],decorationGain,L[0],L[1],L[2]);
+        const int detail = FutureSurface(face,a,b,floorReference,fa,fb,d[0],d[1],d[2],decorationGain,L[0],L[1],L[2]);
         if (info) info->envPart = kRoomPartMetal + detail-1;
         return true;
     }
@@ -3202,9 +3220,9 @@ inline bool RoomStandsColour(const RoomConstants& rc, const RoomEmitter* coarse,
         RoomCarpet(p[0], part == kRoomStandTread ? p[2] : p[1], fu, fv, pattern);
     }
     const float* colour = carpet ? pattern : (part == kRoomStandArm || part == kRoomStandArmTop ? kRoomArmColour : kRoomUpholstery);
-    const bool future=rc.env==kRoomEnvCyberpunk || rc.env==kRoomEnvStarship;
-    const float futureCarpet[]{.14f,.18f,.24f}, cyberSeat[]{.15f,.17f,.29f}, shipSeat[]{.23f,.32f,.40f};
-    if (future) colour=carpet ? futureCarpet : (part==kRoomStandArm || part==kRoomStandArmTop ? kRoomArmColour : (rc.env==kRoomEnvStarship ? shipSeat : cyberSeat));
+    const bool future=rc.env==kRoomEnvStarship;
+    const float futureCarpet[]{.14f,.18f,.24f}, shipSeat[]{.23f,.32f,.40f};
+    if (future) colour=carpet ? futureCarpet : (part==kRoomStandArm || part==kRoomStandArmTop ? kRoomArmColour : shipSeat);
     float ao = 1.0f, strip = 0.0f;
     if (part == kRoomStandTread)
     {
@@ -3460,7 +3478,6 @@ inline std::string RoomHlslDefines()
     defUint("ROOM_ENV_ROOM", (uint32_t)kRoomEnvRoom);
     defUint("ROOM_ENV_CINEMA", (uint32_t)kRoomEnvCinema);
     defUint("ROOM_ENV_LOUNGE", (uint32_t)kRoomEnvLounge);
-    defUint("ROOM_ENV_CYBERPUNK", (uint32_t)kRoomEnvCyberpunk);
     defUint("ROOM_ENV_STARSHIP", (uint32_t)kRoomEnvStarship);
     def("ROOM_LIGHT_MAX", RoomHlslFloat(kRoomLightMax));
     def("ROOM_MAX_ALBEDO", RoomHlslFloat(kRoomMaxAlbedo));

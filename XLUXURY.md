@@ -8,13 +8,13 @@ lamps on chains, a carved proscenium with swags, three rows of five red leather 
 brown carpet with gold medallions.
 
 In the desktop app: **Room > Environment > Luxury home theatre**. From the command line:
-`--room-env=luxury` (or 10), with `--room` above 0.
+`--room-env=luxury` (or 10).
 
 - **Seat** is the front, middle or back row: 4.6, 6.5 or 8.4 m from the screen.
 - **Room light** is the lamps, the coves and the stars. Picking the theatre turns it up to 60%
   (the picture above) if it was at a new install's 15% or lower; a light set higher is kept.
   Turn it down for the film: at 0 only the picture, its glow and the world colour light the hall.
-- **Room** is how strongly the whole hall shows. **Light colour** tints the lamps.
+- **Room** is how strongly the whole hall shows; at 0 it stays, at its dimmest. **Light colour** tints the lamps.
 - **Glass walls** and **Reflections** rest, as in every environment but the room.
 
 The proscenium is built round the picture, so any width, shape or curve fits. With a tall
@@ -23,7 +23,7 @@ picture the rows are steeper, so that the recliners in front never hide its foot
 ## How it is built
 
 The room, the lounge and the cinemas are materials on the room's six faces. This one is a mesh of
-about 555,000 triangles, in three files (six more halls are built the same way: [XHALLS.md](XHALLS.md)):
+about 555,000 triangles, in three files (sixteen more halls are built the same way: [XHALLS.md](XHALLS.md)):
 
 - **`room_luxury.h`** (CPU, no graphics API): `MakeHall` sizes the hall from the `Room`,
   `BuildMesh` models it, `Bvh` traces rays through it, and the bake works out for every vertex

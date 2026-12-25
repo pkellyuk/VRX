@@ -64,7 +64,7 @@ float3 SkyAt(float3 d, float now)
 
 float3 ThemeMirror(float3 p, float3 r, float rough)
 {
-    float3 c = lerp(float3(0.030, 0.026, 0.026), float3(0.014, 0.012, 0.012), smoothstep(0, 0.6, -r.y));
+    float3 c = lerp(float3(0.030, 0.026, 0.026), float3(0.014, 0.012, 0.012), smoothstep(0, 0.6, -r.y)) * lerp(LAMPS, DAY, 0.15);
     if (r.x < -0.01)
     {
         // The window: black sky, a bright plain under it, the sun.
@@ -74,20 +74,20 @@ float3 ThemeMirror(float3 p, float3 r, float rough)
         float in1 = smoothstep(-soft, soft, q.z - extra[2].x) * smoothstep(-soft, soft, extra[2].y - q.z) * smoothstep(-soft, soft, q.y - extra[2].z - cut) * smoothstep(-soft, soft, extra[2].w - cut - q.y);
         float s = max(dot(r, SunDir()), 0);
         float3 view = float3(0.34, 0.33, 0.33) * smoothstep(0.03 + rough * 0.4, -0.03 - rough * 0.4, r.y - 0.05) + float3(0.012, 0.014, 0.020) + float3(1.0, 0.72, 0.42) * (2.2 * pow(s, 3 + 40 / (0.02 + rough)) + 0.35 * pow(s, 12));
-        c = lerp(c, view * 0.42, in1);
+        c = lerp(c, view * 0.42 * DAY, in1);
     }
     if (r.y > 0.02 && p.y < extra[0].y - 0.33)
     {
         float t = (extra[0].y - 0.32 - p.y) / r.y;
         float2 q = p.xz + t * r.xz;
         float d = length(q - extra[0].xz), soft = 0.006 + rough * t * 0.30;
-        c = lerp(c, 0.025, smoothstep(1.45, 1.35, d));
-        c += float3(1.0, 0.70, 0.42) * 7.0 * Streak(d - 1.02, 0.105, soft);
+        c = lerp(c, 0.025 * LAMPS, smoothstep(1.45, 1.35, d));
+        c += LAMPS * float3(1.0, 0.70, 0.42) * 7.0 * Streak(d - 1.02, 0.105, soft);
         // The bars of ice between the ribs, the amber ones on the ribs.
         float x = abs(abs(q.x) - 0.56 * (hall.x - 1.05)), along = abs(frac((q.y - glowRect.w) / extra[3].x) - 0.5) * extra[3].x;
-        if (d > 1.7) c += ICE * 3.4 * Streak(x - 0.13, 0.020, soft) * smoothstep(0.24 * extra[3].x + soft, 0.24 * extra[3].x - soft, along);
+        if (d > 1.7) c += LAMPS * ICE * 3.4 * Streak(x - 0.13, 0.020, soft) * smoothstep(0.24 * extra[3].x + soft, 0.24 * extra[3].x - soft, along);
         float edge = abs(q.x) - (hall.x - 0.55), rib = 0.5 * extra[3].x - along;
-        c += AMBERS * 3.2 * Streak(rib, 0.017, soft) * smoothstep(0.35 + soft, 0.25 - soft, abs(edge));
+        c += LAMPS * AMBERS * 3.2 * Streak(rib, 0.017, soft) * smoothstep(0.35 + soft, 0.25 - soft, abs(edge));
     }
     if (r.z < -0.02)
     {
@@ -97,13 +97,13 @@ float3 ThemeMirror(float3 p, float3 r, float rough)
             float2 q = p.xy + t * r.xy;
             float soft = 0.005 + rough * t * 0.28, X = extra[1].x, T = extra[1].y, B = extra[1].z, x = abs(q.x) / X, ym = (q.y - 0.5 * (T + B)) / (0.5 * (T - B));
             float se = soft / X;
-            c += (ICE * smoothstep(0.31 - se, 0.33 + se, x) * smoothstep(0.70 + se, 0.68 - se, x) + AMBERS * smoothstep(0.16 + se, 0.14 - se, x)) * 5.0 * Streak(q.y - T, 0.024, soft);
-            c += ICE * 3.0 * smoothstep(0.33 - se, 0.35 + se, x) * smoothstep(0.55 + se, 0.53 - se, x) * Streak(q.y - B, 0.018, soft);
-            c += AMBERS * 4.6 * Streak(abs(q.x) - X, 0.024, soft) * smoothstep(0.78, 0.66, abs(ym)) * smoothstep(0.02, 0.10, abs(ym));
-            c += AMBERS * 3.0 * Streak(q.y - extra[1].w, 0.014, soft) * smoothstep(0.50, 0.60, x) * smoothstep(1.25, 1.10, x);
+            c += LAMPS * (ICE * smoothstep(0.31 - se, 0.33 + se, x) * smoothstep(0.70 + se, 0.68 - se, x) + AMBERS * smoothstep(0.16 + se, 0.14 - se, x)) * 5.0 * Streak(q.y - T, 0.024, soft);
+            c += LAMPS * ICE * 3.0 * smoothstep(0.33 - se, 0.35 + se, x) * smoothstep(0.55 + se, 0.53 - se, x) * Streak(q.y - B, 0.018, soft);
+            c += LAMPS * AMBERS * 4.6 * Streak(abs(q.x) - X, 0.024, soft) * smoothstep(0.78, 0.66, abs(ym)) * smoothstep(0.02, 0.10, abs(ym));
+            c += LAMPS * AMBERS * 3.0 * Streak(q.y - extra[1].w, 0.014, soft) * smoothstep(0.50, 0.60, x) * smoothstep(1.25, 1.10, x);
         }
     }
-    return c * lampColour.w;
+    return c;
 }
 
 // A rocket in a ring, on -1..1.
@@ -146,9 +146,9 @@ float Text(float2 q, float rows, float cols, float2 aa)
 )HLSL";
 
 static const char* kMoonMaterialsHlsl = R"HLSL(
-    float now = misc.x, power = level * room;
+    float now = misc.x, day = DAY * room; float3 power = LAMPS * room;
     float hollow = smoothstep(0.25, 0.95, i.lamp.w);
-    if (mat == 43) { emission = SkyAt(-v, now) * power * 3.4; albedo = 0; coat = 0; }
+    if (mat == 43) { emission = SkyAt(-v, now) * day * 3.4; albedo = 0; coat = 0; }
     else if (mat == 81)
     {
         // Dust and rock in raw sunlight: no air, so no softness.
@@ -163,7 +163,7 @@ static const char* kMoonMaterialsHlsl = R"HLSL(
         b = normalize(b);
         float tone = 0.62 + 0.42 * Fbm2(q * 0.035) + 0.22 * Fbm2(q * 1.3) + 0.25 * Fbm2(q * 0.0021);
         float lit = pow(saturate(dot(b, S)), 0.72) * i.uv.x;
-        emission = tone * (float3(1.0, 0.965, 0.92) * lit * 0.62 + float3(0.0035, 0.0048, 0.0075)) * power * 3.6; albedo = 0; coat = 0;
+        emission = tone * (float3(1.0, 0.965, 0.92) * lit * 0.62 + float3(0.0035, 0.0048, 0.0075)) * day * 3.6; albedo = 0; coat = 0;
     }
     else if (mat == 32 || mat == 0)
     {

@@ -3,6 +3,9 @@
 //   room_luxury_test.exe [--out DIR] [--view NAME] [--size WxH] [--room N] [--light N] [--no-warp]
 
 #define NOMINMAX
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <windows.h>
 #include <d3d12.h>
 #include <dxgi1_6.h>
@@ -90,7 +93,20 @@ struct Gpu
 static bool Compile(const char* name, const std::string& text, ComPtr<ID3DBlob>& out, const char* target)
 {
     ComPtr<ID3DBlob> err;
+    // Kept by its text, so that a run compiles only what has changed.
+    uint64_t key = 1469598103934665603ull;
+    for (const char c : text + target) key = (key ^ (uint8_t)c) * 1099511628211ull;
+    char kept[64];
+    snprintf(kept, sizeof(kept), "out/test-shaders/%016llx.cso", (unsigned long long)key);
+    std::error_code none;
+    std::filesystem::create_directories("out/test-shaders", none);
+    if (std::ifstream f{ kept, std::ios::binary })
+    {
+        const std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        if (all.size() > 32 && SUCCEEDED(D3DCreateBlob(all.size(), &out))) { memcpy(out->GetBufferPointer(), all.data(), all.size()); return true; }
+    }
     const HRESULT hr = D3DCompile(text.data(), text.size(), name, nullptr, nullptr, "main", target, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &out, &err);
+    if (SUCCEEDED(hr)) std::ofstream(kept, std::ios::binary).write((const char*)out->GetBufferPointer(), (std::streamsize)out->GetBufferSize());
     if (FAILED(hr)) printf("%s: %s\n", name, err ? (const char*)err->GetBufferPointer() : "?");
     return SUCCEEDED(hr);
 }
@@ -155,9 +171,12 @@ int main(int argc, char** argv)
     int w = 1470, h = 981;
     float roomLevel = 0.6f, light = 0.6f, curve = 0, width = 3.6f;
     bool quick = false, hallsOnly = false;
+    std::vector<std::array<float, 7>> looks;
     int env = kRoomEnvLuxury;
     float time = 7.3f;
     int rays = 64;
+    uint32_t colour = 0xFFB46B;
+    bool cacheOnly = false, loaderOnly = false;
     for (int i = 1; i < argc; i++)
     {
         const std::string a = argv[i];
@@ -177,6 +196,20 @@ int main(int argc, char** argv)
         else if (a == "--barn") env = kRoomEnvOpenAir;
         else if (a == "--moon") env = kRoomEnvMoon;
         else if (a == "--dungeon") env = kRoomEnvDungeon;
+        else if (a == "--neon") env = kRoomEnvCyberpunk;
+        else if (a == "--xeno") env = kRoomEnvXeno;
+        else if (a == "--waifu") env = kRoomEnvWaifu;
+        else if (a == "--deco") env = kRoomEnvDeco;
+        else if (a == "--gothic") env = kRoomEnvGothic;
+        else if (a == "--templar") env = kRoomEnvTemplar;
+        else if (a == "--patriot") env = kRoomEnvPatriot;
+        else if (a == "--lunar") env = kRoomEnvLunar;
+        else if (a == "--samurai") env = kRoomEnvSamurai;
+        else if (a == "--crystal") env = kRoomEnvCrystal;
+        else if (a == "--colour" && i + 1 < argc) colour = (uint32_t)strtoul(argv[++i], nullptr, 16);
+        else if (a == "--look" && i + 7 < argc) { std::array<float, 7> v; for (float& x : v) x = (float)atof(argv[++i]); looks.push_back(v); }    // from x y z towards x y z, and how wide
+        else if (a == "--loader") loaderOnly = true;     // the loader with its cache alone: a visit, the other seats ahead, coming back
+        else if (a == "--cache") cacheOnly = true;       // the halls kept on disk alone
         else if (a == "--time" && i + 1 < argc) time = (float)atof(argv[++i]);
         else { printf("unknown argument %s\n", a.c_str()); return 2; }
     }
@@ -272,10 +305,89 @@ int main(int argc, char** argv)
 
     Gpu gpu;
     if (!gpu.Init()) { printf("no Direct3D 12 GPU\n"); return 3; }
-    lookName = env == kRoomEnvOpenAir ? "barn" : env == kRoomEnvFuture ? "future" : env == kRoomEnvMoon ? "moon" : kRoomEnvNames[env];
+    lookName = env == kRoomEnvOpenAir ? "barn" : env == kRoomEnvFuture ? "future" : env == kRoomEnvMoon ? "moon" : env == kRoomEnvCyberpunk ? "neon" : kRoomEnvNames[env];
     Setup s; s.env = env; s.curve = curve; s.W = width; s.H = width * 9 / 16;
     if (!Make(s)) { Check(false, "the preview's hall"); return 1; }
     printf("hall: half width %.2f, z %.2f..%.2f, floor %.2f, rail %.2f, cornice %.2f, apex %.2f, %d bays\n", s.hall.hw, s.hall.zF, s.hall.zB, s.hall.floor, s.hall.rail, s.hall.cornice, s.hall.apex, s.hall.bays);
+    if (loaderOnly)
+    {
+        const std::filesystem::path folder = std::filesystem::path(out) / ("room-loader-" + lookName);
+        std::error_code ec;
+        Check(!std::filesystem::exists(folder, ec), "the loader's test folder is new");
+        if (failures) return 1;
+        std::vector<lux::Hall> seats;
+        for (int seat : { (int)kRoomSeatMiddle, (int)kRoomSeatFront, (int)kRoomSeatRear }) { Setup q; q.env = env; q.curve = curve; q.W = width; q.H = width * 9 / 16; q.seat = seat; Check(Make(q), "a seat's hall"); seats.push_back(q.hall); }
+        LuxuryLoader loader; loader.Keep(folder, "0123456789abcdef");
+        const auto now = []() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+        // Seconds until hall k is ready.
+        const auto visit = [&](int k)
+        {
+            std::vector<lux::Hall> rest;
+            for (int q = 0; q < 3; q++) if (q != k) rest.push_back(seats[q]);
+            const double t0 = now();
+            loader.Request(gpu.device.Get(), seats[k], Log, nullptr, rest);
+            for (;;)
+            {
+                if (auto got = loader.Take()) { Check(SameHall(got->hall, seats[k]), "the hall asked for"); return now() - t0; }
+                if (loader.Failed() || now() - t0 > 120) { Check(false, "a hall comes"); return 0.0; }
+                Sleep(5);
+            }
+        };
+        LuxuryCache look; look.Open(folder, "0123456789abcdef");
+        const auto keptBy = [&](int k, double limit) { const double t0 = now(); while (look.Find(seats[k]).empty() && now() - t0 < limit) Sleep(50); return !look.Find(seats[k]).empty(); };
+        printf("the first visit: %.2f s\n", visit(0));
+        Check(keptBy(0, 10), "it is kept");
+        Sleep(8000);                                    // another seat is being built ahead
+        const double back = visit(0);
+        printf("the same hall while another is built ahead: %.2f s\n", back);
+        Check(back < 3, "a kept hall does not wait for one built ahead");
+        const double t0 = now();
+        const bool both = keptBy(1, 240) && keptBy(2, 240);
+        printf("the other seats, ahead: %.1f s\n", now() - t0);
+        Check(both, "the other seats are kept");
+        const double front = visit(1), rear = visit(2);
+        printf("changing seat: %.2f and %.2f s\n", front, rear);
+        Check(front < 1.5 && rear < 1.5, "changing seat is quick");
+        loader.Stop();
+        std::filesystem::remove_all(folder, ec);
+        printf("%s\n", failures ? "FAIL" : "PASS");
+        return failures ? 1 : 0;
+    }
+    if (cacheOnly)
+    {
+        // A hall comes back from the disk as it was; a spoilt, foreign or different one does not.
+        const std::filesystem::path folder = std::filesystem::path(out) / ("room-cache-" + lookName);
+        std::error_code ec;
+        Check(!std::filesystem::exists(folder, ec), "the cache's test folder is new");
+        if (failures) return 1;
+        LuxuryCache cache; cache.Open(folder, "0123456789abcdef0123");
+        LuxuryRaw raw, back;
+        lux::Workers() = 0;
+        Check(cache.On() && BakeLuxuryHall(s.hall, 2, nullptr, Log, raw) && !cache.Load(s.hall, back) && cache.Save(raw), "a hall is kept");
+        lux::Textures tex, again;
+        Check(lux::DrawTextures(tex, s.hall.theme) && !cache.LoadTextures(s.hall.theme, again) && cache.SaveTextures(s.hall.theme, tex), "its pictures are kept");
+        const auto t0 = std::chrono::steady_clock::now();
+        const bool loaded = cache.Load(s.hall, back) && cache.LoadTextures(s.hall.theme, again);
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        auto shown = UploadLuxuryHall(gpu.device.Get(), back, nullptr, &cache, nullptr, Log);
+        printf("back from the disk in %.2f s, on the GPU in %.2f s\n", took, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() - took);
+        Check(loaded && back.vertices.size() == raw.vertices.size() && !memcmp(back.vertices.data(), raw.vertices.data(), raw.vertices.size() * sizeof(lux::GpuVertex)) && back.indices == raw.indices &&
+              back.indexCount == raw.indexCount && back.lightCount == raw.lightCount, "the hall comes back the same");
+        bool same = tex.vista == again.vista;
+        for (int k = 0; k < lux::TexLayers; k++) same = same && tex.colour[k] == again.colour[k] && tex.normal[k] == again.normal[k];
+        Check(same && shown && shown->colour && (shown->vista != nullptr) == lux::HasVista(s.hall.theme), "its pictures come back the same");
+        Setup rear; rear.env = env; rear.curve = curve; rear.W = width; rear.H = width * 9 / 16; rear.seat = kRoomSeatRear;
+        LuxuryCache other; other.Open(folder, "fedcba9876543210");
+        Check(Make(rear) && !cache.Load(rear.hall, back) && !other.Load(s.hall, back) && !other.LoadTextures(s.hall.theme, again), "another seat and another engine find nothing");
+        const std::filesystem::path file = cache.Find(s.hall);
+        { std::fstream f(file, std::ios::in | std::ios::out | std::ios::binary); f.seekp(4096); f.put('!'); f.put('?'); }
+        Check(!file.empty() && !cache.Load(s.hall, back), "a spoilt file is not used");
+        std::filesystem::resize_file(file, 5000, ec);
+        Check(!cache.Load(s.hall, back), "nor a short one");
+        std::filesystem::remove_all(folder, ec);
+        printf("%s\n", failures ? "FAIL" : "PASS");
+        return failures ? 1 : 0;
+    }
     lux::Mesh mesh; lux::Bvh bvh;
     auto scene = BuildLuxuryScene(gpu.device.Get(), s.hall, rays, nullptr, nullptr, Log, &mesh, &bvh);
     Check(scene != nullptr, "the scene builds");
@@ -316,8 +428,8 @@ int main(int argc, char** argv)
 
     const lux::Hall& H = s.hall;
     const float headRear = H.t0 + 2 * H.riser + 1.15f;
-    const View photo = H.theme == lux::ThemeMoon ? View{ "photo", { 1.55f, headRear + 0.50f, H.zB - 0.42f }, 0.46f, -0.05f, 0.90f, false } : H.theme == lux::ThemeDungeon ? View{ "photo", { 1.75f, headRear + 0.42f, H.zB - 0.40f }, 0.38f, 0.00f, 0.86f, false } : H.theme == lux::ThemeHeaven || H.theme == lux::ThemeBarn ? View{ "photo", { 2.0f, headRear + 0.55f, H.zB - 0.62f }, 0.50f, -0.06f, 0.86f, false } : H.next ? View{ "photo", { 1.9f, headRear + 0.62f, H.zB - 0.55f }, 0.62f, -0.075f, 0.86f, false } : H.hell ? View{ "photo", { 2.35f, headRear + 0.70f, H.zB - 0.75f }, 0.44f, -0.10f, 0.80f, false } : View{ "photo", { H.hw - 1.15f, headRear + 0.62f, H.zB - 0.35f }, 0.34f, -0.085f, 0.78f, false };
-    const View views[] = {
+    const View photo = H.theme == lux::ThemeWaifu || lux::Salon(H.theme) ? View{ "photo", { -1.55f, headRear + 0.50f, H.zB - 0.60f }, -0.34f, -0.05f, 0.90f, false } : H.theme == lux::ThemeXeno ? View{ "photo", { -1.35f, headRear + 0.46f, H.zB - 0.55f }, -0.16f, -0.02f, 0.92f, false } : H.theme == lux::ThemeNeon ? View{ "photo", { -1.55f, headRear + 0.52f, H.zB - 0.60f }, -0.40f, -0.06f, 0.88f, false } : H.theme == lux::ThemeMoon ? View{ "photo", { 1.55f, headRear + 0.50f, H.zB - 0.42f }, 0.46f, -0.05f, 0.90f, false } : H.theme == lux::ThemeDungeon ? View{ "photo", { 1.75f, headRear + 0.42f, H.zB - 0.40f }, 0.38f, 0.00f, 0.86f, false } : H.theme == lux::ThemeHeaven || H.theme == lux::ThemeBarn ? View{ "photo", { 2.0f, headRear + 0.55f, H.zB - 0.62f }, 0.50f, -0.06f, 0.86f, false } : H.next ? View{ "photo", { 1.9f, headRear + 0.62f, H.zB - 0.55f }, 0.62f, -0.075f, 0.86f, false } : H.hell ? View{ "photo", { 2.35f, headRear + 0.70f, H.zB - 0.75f }, 0.44f, -0.10f, 0.80f, false } : View{ "photo", { H.hw - 1.15f, headRear + 0.62f, H.zB - 0.35f }, 0.34f, -0.085f, 0.78f, false };
+    std::vector<View> views = {
         photo,
         { "seat", { s.eye[0], s.eye[1], s.eye[2] }, 0, 0.0f, 1.0f, true },
         { "left", { s.eye[0], s.eye[1], s.eye[2] }, 0.95f, 0.05f, 1.0f, true },
@@ -325,8 +437,13 @@ int main(int argc, char** argv)
         { "down", { s.eye[0], s.eye[1], s.eye[2] }, -0.55f, -0.70f, 1.0f, true },
         { "back", { 0.6f, H.floor + 1.7f, 1.6f }, 2.9f, 0.05f, 0.95f, false },
         { "seats", { -1.9f, H.t0 + 1.55f, H.z0 - 1.5f }, -2.55f, -0.33f, 0.62f, false },
+        { "right", { s.eye[0], s.eye[1], s.eye[2] }, -0.95f, 0.05f, 1.0f, true },
         { "stage", { 0.9f, -0.1f, 3.4f }, 0.45f, 0.10f, 0.85f, false },
         { "bay", { 0.4f, 0.2f, H.zF + 1.9f * H.bay }, 1.5f, 0.06f, 0.75f, false } };
+    static const char* const kLooks[] = { "look1", "look2", "look3", "look4", "look5", "look6" };
+    if (!looks.empty()) views.clear();
+    for (size_t k = 0; k < looks.size() && k < 6; k++) { const auto& v = looks[k]; const float dx = v[3] - v[0], dy = v[4] - v[1], dz = v[5] - v[2]; views.push_back({ kLooks[k], { v[0], v[1], v[2] }, std::atan2(-dx, -dz), std::atan2(dy, std::hypot(dx, dz)), v[6], false }); }
+    if (!looks.empty()) printf("rows begin at the wall at z %.2f %.2f %.2f, on %.2f by %.2f\n", H.Edge(0, H.hw), H.Edge(1, H.hw), H.Edge(2, H.hw), H.t0, H.riser);
     ComPtr<ID3D12QueryHeap> times;
     D3D12_QUERY_HEAP_DESC qh{ D3D12_QUERY_HEAP_TYPE_TIMESTAMP, 2, 0 };
     gpu.device->CreateQueryHeap(&qh, IID_PPV_ARGS(&times));
@@ -337,8 +454,9 @@ int main(int argc, char** argv)
         LuxuryFrame f;
         for (int e = 0; e < 2; e++) { LuxuryProjection(cam, e, f.m[e]); for (int k = 0; k < 3; k++) f.eye[e][k] = cam.eye[e].origin[k]; }
         f.w = w; f.h = h;
-        f.lamp[0] = 1.0f; f.lamp[1] = 0.62f; f.lamp[2] = 0.30f;
-        f.time = time; f.level = light * light; f.room = roomLevel;
+        const float dark[3] = { 0, 0, 0 };
+        LuxuryLight(f, (int)std::lround(roomLevel * 100), (int)std::lround(light * 100), colour, dark);
+        f.time = time;
         f.gridX = layout.gridX; f.gridY = layout.gridY; f.emitters = layout.gridX * layout.gridY;
         f.emitterBuffer = emitBuf.Get();
         D3D12_PLACED_SUBRESOURCE_FOOTPRINT fc{}, fd{};

@@ -373,7 +373,10 @@ inline const std::vector<P2>& RibSection(float w, float d)
     p = { { -0.06f, w }, { 0.45f * d, w }, { 0.55f * d, 0.90f * w }, { 0.62f * d, 0.66f * w }, { 0.72f * d, 0.70f * w }, { 0.93f * d, 0.55f * w }, { d, 0.28f * w }, { d, -0.28f * w }, { 0.93f * d, -0.55f * w }, { 0.72f * d, -0.70f * w }, { 0.62f * d, -0.66f * w }, { 0.55f * d, -0.90f * w }, { 0.45f * d, -w }, { -0.06f, -w } };
     return p;
 }
-inline void BuildDungeonShell(Builder& b, const Hall& h)
+// Which of its walls have glass (1 the left, 2 the right), and whether moonbeams, banners in the
+// blind windows, and room for the beasts at the last column are wanted.
+struct Vaulted { int lit = 1; bool beams = true, banners = true, beasts = true; };
+inline void BuildDungeonShell(Builder& b, const Hall& h, const Vaulted& how = Vaulted())
 {
     const float S = Springing(h), hw = h.hw;
     const Lancet win = WindowOf(h);
@@ -401,12 +404,12 @@ inline void BuildDungeonShell(Builder& b, const Hall& h)
             b.mat = Stone; b.NewPiece();
             b.Sweep(g, win.Path(), true, { { -m - 0.195f, -0.01f }, { -m - 0.185f, 0.050f }, { -m - 0.140f, 0.062f }, { -m - 0.110f, 0.035f }, { -m - 0.065f, 0.030f }, { -m - 0.040f, 0.060f }, { -m, 0.052f }, { -m + 0.012f, 0.0f }, { -0.065f, -0.13f }, { -0.045f, -0.15f }, { -0.045f, -0.20f }, { -0.015f, -0.22f }, { 0.0f, -deep } }, 0.11f);
             Block(b, g.At(0, win.y0 - m - 0.035f, 0.045f), V3(0.10f, 0.045f, rr + 0.18f), 0.014f, 5);
-            if (side > 0)
+            if (!(how.lit & (side < 0 ? 1 : 2)))
             {
-                // Blind, on the right: a wall within, and a banner in it.
+                // Blind (the dungeon's right): a wall within, and a banner in it.
                 b.mat = Rock; b.NewPiece();
                 b.Surface(12, 24, [&](float u, float v) { const float s = (2 * u - 1) * (win.r + 0.01f); return g.At(s, Mix(win.y0 - 0.02f, win.Top(s) + 0.01f, v), -0.24f); }, [&](float u, float v) { return P2{ sc + (2 * u - 1) * win.r, Mix(win.y0, win.Top(0), v) }; }, [&](const V3&) { return f.n; });
-                BuildBanner(b, g.At(0, win.spring + 0.12f, -0.10f), f.n, 0.27f, Min(win.spring - win.y0 - 0.08f, 1.5f));
+                if (how.banners) BuildBanner(b, g.At(0, win.spring + 0.12f, -0.10f), f.n, 0.27f, Min(win.spring - win.y0 - 0.08f, 1.5f));
                 continue;
             }
             // The glass, its two lights under an oculus.
@@ -421,10 +424,11 @@ inline void BuildDungeonShell(Builder& b, const Hall& h)
             for (int q = 0; q < 48; q++) { const float a = 2 * kPi * (float)q / 48, r = orad * (0.62f + 0.24f * std::fabs(std::cos(2 * a))); foil.push_back({ r * std::cos(a), oy + r * std::sin(a) }); }
             b.NewPiece(); b.Sweep(g, eye, true, bar, 0.10f); b.NewPiece(); b.Sweep(g, foil, true, { { -0.022f, -0.300f }, { -0.022f, -0.262f }, { 0.004f, -0.262f }, { 0.004f, -0.300f } }, 0.10f);
             // Moonlight through each light: thin sheets along the beam (only light).
+            if (!how.beams) continue;
             const V3 beam = Moonbeam(), upright = Norm(V3(0, 1, 0) - beam * beam.y), across = Cross(beam, upright);
-            for (int e = -1; e <= 1; e += 2) for (int q = 0; q < 4; q++)
+            for (int e = -1; e <= 1; e += 2) for (int q = 0; q < 8; q++)
             {
-                const float t = kPi * ((float)q + 0.25f) / 4; const V3 w = across * std::cos(t) + upright * std::sin(t), face = Cross(beam, w);
+                const float t = kPi * ((float)q + 0.25f) / 8; const V3 w = across * std::cos(t) + upright * std::sin(t), face = Cross(beam, w);
                 const float half = std::sqrt(std::pow(0.30f * std::cos(t), 2.0f) + std::pow(0.80f * std::sin(t), 2.0f)); const V3 o = g.At((float)e * 0.5f * win.r, Mix(win.y0, win.spring, 0.62f), -0.20f);
                 b.mat = Shaft; b.NewPiece();
                 b.Surface(1, 6, [&](float u, float v) { return o + beam * (3.9f * v) + w * ((2 * u - 1) * half * (1 + 0.35f * v)); }, [&](float u, float v) { return P2{ u, v }; }, [&](const V3&) { return face; });
@@ -477,7 +481,7 @@ inline void BuildDungeonShell(Builder& b, const Hall& h)
     for (int side = -1; side <= 1; side += 2) for (int k = 0; k <= h.bays; k++)
     {
         const float sd = (float)side, z = Min(Max(h.zF + (float)k * h.bay, h.zF + 0.16f), h.zB - 0.20f), x = sd * (h.hw - 0.13f);
-        if (k == h.bays - 1)
+        if (k == h.bays - 1 && how.beasts)
         {
             // Above the gargoyle only a corbel.
             const uint32_t from = (uint32_t)b.mesh.v.size(); const float top = S + 0.01f;
@@ -725,10 +729,10 @@ inline std::vector<Glow> DungeonGlows(const Hall& h)
     const V3 moon = V3(0.145f, 0.250f, 0.430f), wax = V3(1.0f, 0.50f, 0.17f);
     for (int k = 0; k < h.bays; k++)
     {
-        for (int j = 0; j < 3; j++) g.push_back({ V3(-h.hw - 0.05f, Mix(w.y0, w.spring + 0.3f, ((float)j + 0.5f) / 3), BayMiddle(h, k)), Norm(V3(1, -0.15f, 0)), 0.30f, 0.45f, moon });
+        for (int j = 0; j < 3; j++) g.push_back({ V3(-h.hw - 0.05f, Mix(w.y0, w.spring + 0.3f, ((float)j + 0.5f) / 3), BayMiddle(h, k)), Norm(V3(1, -0.15f, 0)), 0.30f, 0.45f, moon, true });
         // Where its light falls on the floor.
         const V3 d = Moonbeam(), from(-h.hw, Mix(w.y0, w.spring, 0.5f), BayMiddle(h, k)); const float t = (from.y - h.FloorAt(-h.hw + 1.5f, from.z)) / -d.y;
-        const V3 p = from + d * t; if (p.z < h.zB - 0.3f) g.push_back({ V3(p.x, h.FloorAt(p.x, p.z) + 0.05f, p.z), V3(0, 1, 0), 0.40f, 0.5f, moon * 0.16f });
+        const V3 p = from + d * t; if (p.z < h.zB - 0.3f) g.push_back({ V3(p.x, h.FloorAt(p.x, p.z) + 0.05f, p.z), V3(0, 1, 0), 0.40f, 0.5f, moon * 0.16f, true });
         g.push_back({ CandleTable(h, -1, k) + V3(0, 0.90f, 0), V3(0, 0, 0), 0.0090f, 0.30f, wax * 6.0f });
         if (k) g.push_back({ CandleTable(h, 1, k) + V3(0, 0.90f, 0), V3(0, 0, 0), 0.0090f, 0.30f, wax * 6.0f });
     }

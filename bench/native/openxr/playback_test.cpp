@@ -823,10 +823,10 @@ static void TestDesktopControl()
           "v21 transports Future Room through live desktop settings");
     Check(ParseDesktopSettings(futurePrefix + "10 2 0 0 255 12 100 40 1 100 1 0", settings) && settings.env == kRoomEnvLuxury && settings.seat == 2,
           "v21 carries the luxury theatre and its seat");
-    for (int environment : { kRoomEnvHeaven, kRoomEnvMoon })
+    for (int environment : { kRoomEnvHeaven, kRoomEnvMoon, kRoomEnvXeno, kRoomEnvWaifu, kRoomEnvPatriot, kRoomEnvCrystal })
         Check(ParseDesktopSettings(futurePrefix + std::to_string(environment) + " 1 0 0 255 12 100 40 1 100 1 0", settings) && settings.env == environment,
-              "v21 carries heaven and the moonbase");
-    Check(!ParseDesktopSettings(futurePrefix + "13 1 0 0 255 12 100 40 1 100 1 0", settings), "v21 rejects unknown environment");
+              "v21 carries every modelled hall's number");
+    Check(!ParseDesktopSettings(futurePrefix + "22 1 0 0 255 12 100 40 1 100 1 0", settings), "v21 rejects unknown environment");
     for(const char* bad : {"4096 100 1 0", "1 301 1 0", "1 100 2 0", "1 100 1 2", "1 100 1", "1 100 1 0 1"})
         Check(!ParseDesktopSettings(layersPrefix+"0 0 255 12 100 40 "+bad,settings),"invalid v21 settings rejected");
     Check(!ParseDesktopSettings("VRX 20 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 4 1", settings), "v20 missing room life values rejected");
@@ -3335,21 +3335,21 @@ static bool TraceStands(const RoomStands& s, const float o[3], const float d[3],
 
 static void TestRoomThemes()
 {
-    RoomInputs lightingInput; lightingInput.W=5.7f; lightingInput.H=3.20625f; lightingInput.eye[2]=3.2f; lightingInput.env=kRoomEnvCyberpunk;
+    RoomInputs lightingInput; lightingInput.W=5.7f; lightingInput.H=3.20625f; lightingInput.eye[2]=3.2f; lightingInput.env=kRoomEnvStarship;
     Room lightingRoom; Check(BuildRoom(lightingInput,lightingRoom),"decorative-light test room builds");
     RoomEmitterLayout lightingLayout; RoomView lightingView; lightingView.W=lightingInput.W; lightingView.H=lightingInput.H;
     auto gainAt=[&](int roomLevel,int lightLevel) {
-        RoomLook look; look.env=kRoomEnvCyberpunk; look.light=lightLevel;
+        RoomLook look; look.env=kRoomEnvStarship; look.light=lightLevel;
         auto shading=MakeRoomShading(lightingRoom,roomLevel,0,lightingInput.W*lightingInput.H,look);
         return RoomDecorationGain(MakeRoomConstants(lightingRoom,shading,lightingLayout,lightingView,1920,1080,1));
     };
     Check(gainAt(40,0)==0 && gainAt(0,100)==0 && std::fabs(gainAt(40,50)-4*gainAt(40,25))<1e-6f && gainAt(80,50)>gainAt(20,50),
         "decorative lights turn off and follow both Room and unsaturated Room light levels");
-    for(int env : {kRoomEnvCyberpunk,kRoomEnvStarship})
+    for(int env : {kRoomEnvStarship})
     {
         float dark[3]{},low[3]{},high[3]{};
         auto sample=[&](float gain,float* c) {
-            FutureSurface(env,kFaceLeft,env==kRoomEnvCyberpunk ? 0.0f:.84f,env==kRoomEnvCyberpunk ? 1.9f:.91f,0,.005f,.005f,1,.1f,.5f,gain,c[0],c[1],c[2]);
+            FutureSurface(kFaceLeft,.84f,.91f,0,.005f,.005f,1,.1f,.5f,gain,c[0],c[1],c[2]);
         };
         sample(0,dark); sample(.01f,low); sample(.25f,high);
         std::fprintf(stderr,"theme dimming %d: dark %.8f, low %.8f, high %.8f\n",env,dark[0]+dark[1]+dark[2],low[0]+low[1]+low[2],high[0]+high[1]+high[2]);
@@ -3363,7 +3363,7 @@ static void TestRoomThemes()
 static void TestRoomLuxury()
 {
     const float distances[3] = { 4.6f, 6.5f, 8.4f };
-    for (int hall : { kRoomEnvLuxury, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon }) for (int seat = 0; seat < 3; seat++)
+    for (int hall : { kRoomEnvLuxury, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon, kRoomEnvCyberpunk, kRoomEnvXeno, kRoomEnvWaifu, kRoomEnvDeco, kRoomEnvGothic, kRoomEnvTemplar, kRoomEnvPatriot, kRoomEnvLunar, kRoomEnvSamurai, kRoomEnvCrystal }) for (int seat = 0; seat < 3; seat++)
     {
         RoomTheatre own, theatre, same;
         Check(RoomIsHall(hall) && RoomHasSeats(hall) && RoomTheatreSeat(hall, seat, own) && std::fabs(own.distance - distances[seat]) < 1e-5f && own.rows == kRoomLuxuryRows && own.viewerRow == seat,
@@ -3383,7 +3383,7 @@ static void TestRoomLuxury()
 
 static void TestRoomTheatre()
 {
-    for (int environment : {kRoomEnvCyberpunk,kRoomEnvStarship})
+    for (int environment : {kRoomEnvStarship})
     {
         RoomInputs input; input.W=5.7f; input.H=3.20625f; input.eye[2]=7.5f; input.env=environment;
         Room room; Check(BuildRoom(input,room) && RoomHasSeats(environment) && room.standsRows>0 && MakeRoomStands(room).rows==room.standsRows,
@@ -3392,16 +3392,16 @@ static void TestRoomTheatre()
         for(int face=0;face<6;face++) for(int y=0;y<70;y++) for(int x=0;x<80;x++)
         {
             float r=.1f,g=.1f,b=.1f;
-            int part=FutureSurface(environment,face,-4.0f+float(x)*.1f,float(y)*.06f,0,.005f,.005f,1,.1f,.5f,1,r,g,b);
+            int part=FutureSurface(face,-4.0f+float(x)*.1f,float(y)*.06f,0,.005f,.005f,1,.1f,.5f,1,r,g,b);
             finite=finite && std::isfinite(r) && std::isfinite(g) && std::isfinite(b) && r>=0 && g>=0 && b>=0;
             if(part>0 && part<5) ++details[part];
         }
-        Check(finite && details[1]>0 && details[2]>0 && (environment==kRoomEnvCyberpunk ? details[3]>0 : details[4]>0),
-            "future cinema materials draw finite panels, neon, city displays or space viewports");
+        Check(finite && details[1]>0 && details[2]>0 && details[4]>0,
+            "future cinema materials draw finite panels, neon and space viewports");
     }
     float r1=0,g1=0,b1=0,r2=0,g2=0,b2=0;
-    FutureSurface(kRoomEnvStarship,kFaceLeft,0,1.95f,0,.005f,.005f,1,.1f,.5f,1,r1,g1,b1);
-    FutureSurface(kRoomEnvStarship,kFaceLeft,.1f,1.95f,0,.005f,.005f,1,.1f,.5f,1,r2,g2,b2);
+    FutureSurface(kFaceLeft,0,1.95f,0,.005f,.005f,1,.1f,.5f,1,r1,g1,b1);
+    FutureSurface(kFaceLeft,.1f,1.95f,0,.005f,.005f,1,.1f,.5f,1,r2,g2,b2);
     Check(r1==r2 && g1==g2 && b1==b2,"space beyond the viewport follows ray direction rather than the surface point");
     // ---- the layout: rows a metre apart from 0.8 to 2 screen widths, the seat's distance
     {

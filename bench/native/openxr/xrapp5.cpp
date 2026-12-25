@@ -73,9 +73,11 @@
 //                                   (default) .. 100
 //            --room-light-colour=RRGGBB  its colour (default FFB46B, 3000 K)
 //            --room-env=NAME        dress the room as an environment: room (default), cinema,
-//                                   lounge, theatre, cyberpunk or starship (XENV.md), or a modelled
+//                                   lounge, theatre or starship (XENV.md), or a modelled
 //                                   hall (XLUXURY.md): luxury, heaven, hell, dungeon, open-air (the
-//                                   barn), moonbase or future-room; glass and reflections are the
+//                                   barn), moonbase, future-room, neon, xeno, waifu, deco,
+//                                   gothic, templar, patriot, lunar (Chinese New Year), samurai
+//                                   or crystal; glass and reflections are the
 //                                   room's own
 //            --room-seat=SEAT       the theatre: front, middle (default) or rear; it sets the
 //                                   screen's distance from its width
@@ -338,6 +340,11 @@ struct Options
     bool benchLock = false;             // --bench-lock: lock the GPU clocks even while SteamVR's compositor runs
     float benchFov[4] = { -52.0f, 43.5f, 48.7f, -48.7f };   // --bench-fov: left eye L, R, U, D degrees (estimates)
 };
+
+// Whether there is a room at all. At Room 0 the plain room is off and leaves the screen alone in
+// the dark; any other environment stays, at its dimmest.
+static bool RoomShown(const Options& o) { return o.room > 0 || o.roomEnv != kRoomEnvRoom; }
+static int RoomLevel(const Options& o) { return o.roomEnv == kRoomEnvRoom ? o.room : (int)std::lround(std::sqrt((double)o.room * o.room + 25.0)); }
 
 static const int SLOTS = 3;
 static const int SLOT_FRESH = 4;        // flag bit in readySlot
@@ -640,6 +647,7 @@ struct App
     ComPtr<ID3D12PipelineState> curveRoomLuxuryPso;
     LuxuryRenderer luxury;
     LuxuryLoader luxuryLoader;
+    bool luxuryKept = false;                             // the loader knows where halls are kept
     lux::Hall luxuryWanted;
     std::shared_ptr<LuxuryScene> luxuryScene;
     // The panel that asks to wait while the hall is built: a quad layer of its own (LoadingPanel),
@@ -652,6 +660,7 @@ struct App
     bool loadingFailed = false;
     float loadingShown = 0, loadingBar = 0;              // its fade, and its bar (which only grows)
     double loadingLast = 0;
+    float loadingWaited = 0;                             // seconds the hall has been waited for
     double luxurySince = 0;                              // when the scene was first shown: the lights come up
     bool luxuryFailed = false;                           // no video memory for its targets: the plain room stays
     std::vector<std::pair<UINT64, std::shared_ptr<void>>> luxuryRetired;    // what the GPU may still read, by fence value
@@ -1050,8 +1059,9 @@ static bool ParseArgs(int argc, char** argv, Options* opt)
             if (!_stricmp(name, "barn")) env = kRoomEnvOpenAir;
             if (!_stricmp(name, "future")) env = kRoomEnvFuture;
             if (!_stricmp(name, "moon")) env = kRoomEnvMoon;
+            if (!_stricmp(name, "neon")) env = kRoomEnvCyberpunk;
             if (env < 0 && name[0] >= '0' && name[0] <= '9' && (name[1] == 0 || (name[1] >= '0' && name[1] <= '9' && name[2] == 0))) env = atoi(name);
-            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk, starship, future-room, luxury, heaven or moonbase (or 0-12): %s", a); return false; }
+            if (env < 0 || env >= kRoomEnvCount) { Log("ParseArgs: --room-env takes room, cinema, open-air, lounge, theatre, dungeon, hell, cyberpunk, starship, future-room, luxury, heaven, moonbase, xeno, waifu, deco, gothic, templar, patriot, lunar, samurai or crystal (or 0-21): %s", a); return false; }
             opt->roomEnv = env;
             continue;
         }
@@ -1182,9 +1192,9 @@ static bool ParseArgs(int argc, char** argv, Options* opt)
             opt->room > 0 ? "" : " (it needs the room: --room above 0)");
     if (opt->roomLight > 0 || opt->roomLightColor != kRoomLightDefault)
         Log("ParseArgs: room light %d%%, colour #%06X%s", opt->roomLight, (unsigned)opt->roomLightColor,
-            opt->room > 0 ? "" : " (it needs the room: --room above 0)");
+            RoomShown(*opt) ? "" : " (it needs the room: --room above 0)");
     if (opt->roomEnv != kRoomEnvRoom)
-        Log("ParseArgs: room environment %s%s%s", kRoomEnvNames[opt->roomEnv], opt->room > 0 ? "" : " (it needs the room: --room above 0)",
+        Log("ParseArgs: room environment %s%s%s", kRoomEnvNames[opt->roomEnv], opt->room > 0 ? "" : " (at its dimmest: --room is 0)",
             opt->roomGlass > 0 || opt->roomReflect > 0 ? " - glass and reflections are the room's own, so they rest" : "");
     if (RoomHasSeats(opt->roomEnv))
         Log("ParseArgs: theatre seat %s (it sets the screen's distance)", opt->roomSeat == kRoomSeatFront ? "front" : (opt->roomSeat == kRoomSeatRear ? "rear" : "middle"));
@@ -4093,10 +4103,10 @@ float3 EnvSurfaceH(int face, float3 L, float2 uv, float3 o, float3 d, float3 Dx,
 {
 #if ROOM_STANDS
     // The stands' variant serves the theatres alone: the cinema's walls, no other environment.
-    if (roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_CYBERPUNK && roomEnv != ROOM_ENV_STARSHIP) return L;
+    if (roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_STARSHIP) return L;
 #endif
     // (The halls are meshes: until one is built its room is plain.)
-    if (roomEnv != ROOM_ENV_CINEMA && roomEnv != ROOM_ENV_LOUNGE && roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_CYBERPUNK && roomEnv != ROOM_ENV_STARSHIP) return L;
+    if (roomEnv != ROOM_ENV_CINEMA && roomEnv != ROOM_ENV_LOUNGE && roomEnv != ROOM_ENV_THEATRE && roomEnv != ROOM_ENV_STARSHIP) return L;
     float3 p, n = float3(0, 0, 0), Px, Py;
     float fa, fb, s = 0.0;
     if (face == ROOM_FACE_FRONT)
@@ -4130,12 +4140,12 @@ float3 EnvSurfaceH(int face, float3 L, float2 uv, float3 o, float3 d, float3 Dx,
     bool lightOn = (flags & ROOM_FLAG_LIGHT) != 0;
     float decorationGain=DecorationGainH();
     float3 fixtureLight=lightL.rgb/ROOM_LIGHT_MAX*saturate(rhoWall/ROOM_MAX_ALBEDO);
-    if (roomEnv == ROOM_ENV_CYBERPUNK || roomEnv == ROOM_ENV_STARSHIP)
+    if (roomEnv == ROOM_ENV_STARSHIP)
     {
         float a = face == ROOM_FACE_FRONT ? s : (face == ROOM_FACE_LEFT || face == ROOM_FACE_RIGHT ? p.z : p.x);
         float b = face == ROOM_FACE_FLOOR || face == ROOM_FACE_CEILING ? p.z : p.y;
         float r=L.r, g=L.g, blue=L.b;
-        FutureSurface((int)roomEnv,face,a,b,standsRows>0 ? standsT0+float(viewerRow)*standsRiser : yF,fa,fb,d.x,d.y,d.z,decorationGain,r,g,blue);
+        FutureSurface(face,a,b,standsRows>0 ? standsT0+float(viewerRow)*standsRiser : yF,fa,fb,d.x,d.y,d.z,decorationGain,r,g,blue);
         return float3(r,g,blue);
     }
     float3 tint = roomTint[face].rgb;
@@ -4408,8 +4418,8 @@ float3 StandsColourH(int kind, float t, float3 o, float3 d, float3 Dx, float3 Dy
         pattern = CarpetH(p.x, part == ROOM_STAND_TREAD ? p.z : p.y, fu, fv);
     }
     float3 colour = carpet ? pattern : (part == ROOM_STAND_ARM || part == ROOM_STAND_ARM_TOP ? ROOM_ARM_COLOUR : ROOM_UPHOLSTERY);
-    bool future=roomEnv==ROOM_ENV_CYBERPUNK || roomEnv==ROOM_ENV_STARSHIP;
-    if(future) colour=carpet ? float3(.14,.18,.24) : (part==ROOM_STAND_ARM || part==ROOM_STAND_ARM_TOP ? ROOM_ARM_COLOUR : (roomEnv==ROOM_ENV_STARSHIP ? float3(.23,.32,.40) : float3(.15,.17,.29)));
+    bool future=roomEnv==ROOM_ENV_STARSHIP;
+    if(future) colour=carpet ? float3(.14,.18,.24) : (part==ROOM_STAND_ARM || part==ROOM_STAND_ARM_TOP ? ROOM_ARM_COLOUR : float3(.23,.32,.40));
     float ao = 1.0, strip = 0.0;
     if (part == ROOM_STAND_TREAD)
     {
@@ -4781,6 +4791,26 @@ static bool Sha256(const void* data, size_t size, uint8_t (&digest)[32])
     if (hash) BCryptDestroyHash(hash);
     BCryptCloseAlgorithmProvider(alg, 0);
     return ok;
+}
+
+// This engine's own executable as SHA-256, in hex; empty when it cannot be read.
+static std::string EngineSha()
+{
+    std::vector<char> exe;
+    try
+    {
+        wchar_t self[32768]{};
+        const DWORD n = GetModuleFileNameW(nullptr, self, DWORD(std::size(self)));
+        if (!n || n >= std::size(self)) { Log("EngineSha: cannot locate the engine executable"); return {}; }
+        std::ifstream in(self, std::ios::binary);
+        exe.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    catch (const std::exception& e) { Log("EngineSha: cannot read the engine executable (%s)", e.what()); return {}; }
+    uint8_t digest[32];
+    if (exe.empty() || !Sha256(exe.data(), exe.size(), digest)) { Log("EngineSha: cannot hash the engine executable"); return {}; }
+    char hex[65];
+    for (int i = 0; i < 32; i++) snprintf(hex + i * 2, 3, "%02x", digest[i]);
+    return hex;
 }
 
 // The compiler's identity for the cache key: d3dcompiler_47.dll's file version and
@@ -6330,7 +6360,8 @@ static void RetireLuxury(App& app)
 
 // Once a frame: asks for the hall this room and screen need, and takes it when it is built.
 // `wanted` false (another environment, or no room): lets everything go.
-static void UpdateLuxury(App& app, bool wanted, const Room& room, float width, float height, const Cylinder& cyl, double now)
+static void UpdateLuxury(App& app, bool wanted, const Room& room, float width, float height, const Cylinder& cyl, double now,
+                         const std::function<std::vector<lux::Hall>()>& others)
 {
     const UINT64 done = app.fence->GetCompletedValue();
     auto& old = app.luxuryRetired;
@@ -6347,7 +6378,15 @@ static void UpdateLuxury(App& app, bool wanted, const Room& room, float width, f
     {
         app.luxuryWanted = hall;
         RetireLuxury(app);
-        app.luxuryLoader.Request(app.device.Get(), hall, LuxuryLogLine, [&app]() { return InitLuxury(app); });
+        if (!app.luxuryKept)
+        {
+            // (The first hall: finished ones are kept in %LOCALAPPDATA%\VRX\room-cache.)
+            app.luxuryKept = true;
+            wchar_t local[32768]{};
+            const DWORD count = GetEnvironmentVariableW(L"LOCALAPPDATA", local, DWORD(std::size(local)));
+            if (count && count < std::size(local)) app.luxuryLoader.Keep(std::filesystem::path(local) / L"VRX" / L"room-cache", EngineSha());
+        }
+        app.luxuryLoader.Request(app.device.Get(), hall, LuxuryLogLine, [&app]() { return InitLuxury(app); }, others());
     }
     if (std::shared_ptr<LuxuryScene> scene = app.luxuryLoader.Take())
     {
@@ -6396,7 +6435,9 @@ static bool UpdateLoadingPanel(App& app, bool luxuryRoom, double now)
     const float dt = (float)std::min(std::max(now - app.loadingLast, 0.0), 0.1);
     app.loadingLast = now;
     if (waiting && app.loadingShown <= 0) app.loadingBar = 0;
-    app.loadingShown = std::min(std::max(app.loadingShown + (waiting ? dt / 0.25f : -dt / 0.35f), 0.0f), 1.0f);
+    // (A hall kept on disk is back before anyone needs telling.)
+    app.loadingWaited = waiting ? app.loadingWaited + dt : 0.0f;
+    app.loadingShown = std::min(std::max(app.loadingShown + (waiting ? (app.loadingWaited < 0.6f ? 0.0f : dt) / 0.25f : -dt / 0.35f), 0.0f), 1.0f);
     // The bar glides to where the work is, and fills when it is done.
     const float target = waiting ? lux::Progress().load() : 1.0f;
     app.loadingBar = std::max(app.loadingBar, app.loadingBar + (target - app.loadingBar) * (1.0f - std::exp(-dt * (waiting ? 4.0f : 14.0f))));
@@ -8997,10 +9038,10 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
     // Cases {flat, curved} x {plain, light, look}: plain has the v11 controls at 0; light the
     // room light alone; look Glass 60, Reflections 40 and the room light (the finish: frames,
     // tiles, glass, the reflections and the mirror picture). Then {flat, curved} x {cinema,
-    // lounge, theatre, cyberpunk, starship} (XENV.md), each with the room light at 50%, in two
+    // lounge, theatre, starship} (XENV.md), each with the room light at 50%, in two
     // dispatches that between them see each environment's details.
     // (The halls are meshes: SelfTestLuxury.)
-    static const int kEnvCases[] = { kRoomEnvCinema, kRoomEnvLounge, kRoomEnvTheatre, kRoomEnvCyberpunk, kRoomEnvStarship };
+    static const int kEnvCases[] = { kRoomEnvCinema, kRoomEnvLounge, kRoomEnvTheatre, kRoomEnvStarship };
     for (int ci = 0; ci < 6 + 2 * (int)std::size(kEnvCases); ci++)
     {
         const int envIdx = ci < 6 ? kRoomEnvRoom : kEnvCases[(ci - 6) / 2];
@@ -9255,7 +9296,6 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
                     { { 0, 0, 75, -10 }, { -60, -40, 180, 0 } },
                     { { 0, -35, -75, 0 }, { 180, 60, 90, -25 } },
                     { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
-                    { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } },
                     { { 0, -15, 75, -35 }, { 180, -15, -70, -50 } } };
                 static_assert(std::size(kEnvViews) == std::size(kEnvCases), "Every environment tested here needs its viewpoints");
                 const float* v = kEnvViews[(ci - 6) / 2][di];
@@ -9370,13 +9410,12 @@ static bool SelfTestRoom(App& app, const std::vector<unsigned char>& scene)
         {
             // Each environment's details, from the CPU reference over both dispatches.
             const size_t few = total / 2000;
-            if (envIdx==kRoomEnvCyberpunk || envIdx==kRoomEnvStarship)
+            if (envIdx==kRoomEnvStarship)
             {
                 size_t seats=0; for(int n=0;n<6;n++) seats+=kinds[kRoomKindStands+kRoomStandBack*6+n];
-                framed=seats>few && parts[kRoomPartMetal]>few && parts[kRoomPartNeon]>0 &&
-                    (envIdx==kRoomEnvCyberpunk ? parts[kRoomPartDisplay]>few : parts[kRoomPartViewport]>few);
-                Log("SelfTestRoom[%s]: future cinema %s - seats %zu, metal %zu, neon %zu, displays %zu, space viewports %zu",name,framed ? "covered":"FAIL",
-                    seats,parts[kRoomPartMetal],parts[kRoomPartNeon],parts[kRoomPartDisplay],parts[kRoomPartViewport]);
+                framed=seats>few && parts[kRoomPartMetal]>few && parts[kRoomPartNeon]>0 && parts[kRoomPartViewport]>few;
+                Log("SelfTestRoom[%s]: future cinema %s - seats %zu, metal %zu, neon %zu, space viewports %zu",name,framed ? "covered":"FAIL",
+                    seats,parts[kRoomPartMetal],parts[kRoomPartNeon],parts[kRoomPartViewport]);
             }
             else if (theatreCase)
             {
@@ -9500,9 +9539,13 @@ static bool SelfTestLuxury(App& app)
     MakeLuxurySrvs(app, test, DESC_LUXURY_TEST);
     std::shared_ptr<LuxuryScene> scene, shared;
     bool ok = true;
-    // Every hall, each flat and curved.
-    static const int kHalls[] = { kRoomEnvLuxury, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon };
-    for (int which = 0; which < 2 * (int)std::size(kHalls); which++)
+    // Every hall, each flat and curved. A start only tests the first: they share their passes,
+    // and building all nine keeps the wearer waiting for minutes.
+    static const int kHalls[] = { kRoomEnvLuxury, kRoomEnvHell, kRoomEnvFuture, kRoomEnvHeaven, kRoomEnvOpenAir, kRoomEnvMoon, kRoomEnvDungeon, kRoomEnvCyberpunk, kRoomEnvXeno,
+                                   kRoomEnvWaifu, kRoomEnvDeco, kRoomEnvGothic, kRoomEnvTemplar, kRoomEnvPatriot, kRoomEnvLunar, kRoomEnvSamurai, kRoomEnvCrystal };
+    const int halls = app.opt.selfTestOnly ? (int)std::size(kHalls) : 1;
+    Log("SelfTestLuxury: %d of %d halls%s", halls, (int)std::size(kHalls), app.opt.selfTestOnly ? "" : " (--selftest runs them all)");
+    for (int which = 0; which < 2 * halls; which++)
     {
         const int curved = which & 1, env = kHalls[which / 2];
         char name[32];
@@ -9663,7 +9706,8 @@ static bool SelfTestEdges(const char* name, const std::vector<unsigned char>& sc
 // seated rooms trace their seats on the CPU), so a pass is remembered in
 // %LOCALAPPDATA%\VRX\selftest-room.txt, one line per key: the engine executable's
 // SHA-256, the GPU (name, vendor and device ids), its driver version and the compiler.
-// A new engine build, GPU, driver or compiler runs it again; --selftest always runs it.
+// A new engine build, GPU, driver or compiler runs it again; --selftest always runs it,
+// and only --selftest runs it in every hall (SelfTestLuxury).
 static const size_t kRoomTestMemoryLines = 8;
 
 static std::filesystem::path RoomTestMemoryPath()
@@ -9681,20 +9725,8 @@ static std::string RoomTestKey(App& app)
     Log("RoomTestKey: enter");
     if (!app.adapter) { Log("RoomTestKey: exit - no adapter, the room test runs"); return {}; }
 
-    std::vector<char> exe;
-    try
-    {
-        wchar_t self[32768]{};
-        const DWORD n = GetModuleFileNameW(nullptr, self, DWORD(std::size(self)));
-        if (!n || n >= std::size(self)) { Log("RoomTestKey: exit - cannot locate the engine executable, the room test runs"); return {}; }
-        std::ifstream in(self, std::ios::binary);
-        exe.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    }
-    catch (const std::exception& e) { Log("RoomTestKey: exit - cannot read the engine executable (%s), the room test runs", e.what()); return {}; }
-    uint8_t digest[32];
-    if (exe.empty() || !Sha256(exe.data(), exe.size(), digest)) { Log("RoomTestKey: exit - cannot hash the engine executable, the room test runs"); return {}; }
-    char hex[65];
-    for (int i = 0; i < 32; i++) snprintf(hex + i * 2, 3, "%02x", digest[i]);
+    const std::string hex = EngineSha();
+    if (hex.empty()) { Log("RoomTestKey: exit - the room test runs"); return {}; }
 
     DXGI_ADAPTER_DESC1 ad{};
     if (FAILED(app.adapter->GetDesc1(&ad))) { Log("RoomTestKey: exit - no adapter description, the room test runs"); return {}; }
@@ -10870,7 +10902,7 @@ static void RunFrameLoop(App& app)
 
     while (!exitLoop && !app.stop.load())
     {
-        if (!running || !(app.opt.life.flags & 1) || app.opt.room<=0 || desktop.follow || app.opt.headLocked)
+        if (!running || !(app.opt.life.flags & 1) || !RoomShown(app.opt) || desktop.follow || app.opt.headLocked)
             roomLife.EnableAudio(false);
         if (!app.opt.controlPath.empty() && NowSeconds() >= nextControlRead)
         {
@@ -11153,7 +11185,7 @@ static void RunFrameLoop(App& app)
             // Let the player look down at a stationary console without the game
             // following their gaze over it. Normal head-follow resumes on closing.
             const bool followsHead = followRequested && !app.controllerMenu.IsVisible();
-            const bool roomWanted = app.opt.room > 0 && !app.opt.headLocked && !followRequested;
+            const bool roomWanted = RoomShown(app.opt) && !app.opt.headLocked && !followRequested;
             screen.level = roomWanted;
             // The screen's distance: the desktop's (or the default), or in the theatre your
             // seat's in the hall (room.h RoomTheatreSeat; the screen's width does not move it).
@@ -11226,6 +11258,7 @@ static void RunFrameLoop(App& app)
                 Log("RunFrameLoop: room floor %s", std::isfinite(stageFloorY) ? "from STAGE" : "not tracked - seated guess");
             }
             bool roomOn = false;
+            RoomInputs roomInputs;
             if (roomWanted)
             {
                 float S[3][3];
@@ -11238,6 +11271,7 @@ static void RunFrameLoop(App& app)
                 in.floorY = std::isfinite(stageFloorY) ? stageFloorY - screen.pose.position.y : NAN;
                 in.env = app.opt.roomEnv;
                 in.seat = app.opt.roomSeat;
+                roomInputs = in;
                 // The environment is in the key: the open air's room is larger, and the
                 // lounge's rug and the walls' lights are placed when the room is built.
                 const float key[10] = { in.W, in.H, in.eye[0], in.eye[1], in.eye[2], std::isfinite(in.floorY) ? in.floorY : -999.0f,
@@ -11314,7 +11348,24 @@ static void RunFrameLoop(App& app)
             const bool lifeProjection = roomOn && ((activeLife.flags & 12) != 0 || activeLife.vrex != 0);
             // A hall (RoomIsHall) draws the picture in its proscenium, at the eyes' full size.
             const bool luxuryRoom = roomOn && RoomIsHall(room.env);
-            UpdateLuxury(app, luxuryRoom, room, screen.size.width, screen.size.height, cylinder, NowSeconds());
+            // The same hall from its other two seats, as BuildRoom would make it there.
+            const auto otherSeats = [&]()
+            {
+                std::vector<lux::Hall> halls;
+                for (int seat = 0; seat < 3; seat++)
+                {
+                    RoomTheatre there;
+                    RoomInputs in = roomInputs;
+                    Room other;
+                    lux::Hall hall;
+                    if (seat == in.seat || !RoomTheatreSeat(in.env, seat, there)) continue;
+                    if (in.cyl.curved && !BuildCylinder(in.W, in.H, there.distance, curveFraction, in.cyl)) continue;
+                    in.eye[2] += there.distance - viewDistance; in.seat = seat;
+                    if (BuildRoom(in, other) && lux::MakeHall(other, in.W, in.H, in.cyl, hall)) halls.push_back(hall);
+                }
+                return halls;
+            };
+            UpdateLuxury(app, luxuryRoom, room, screen.size.width, screen.size.height, cylinder, NowSeconds(), otherSeats);
             const bool projectionScreen = curvedScreen || lifeProjection || luxuryRoom;
             const bool roomFlat = roomOn && !projectionScreen;
             roomLife.EnableAudio(roomOn && (app.opt.life.flags & 1) != 0);
@@ -11584,7 +11635,7 @@ static void RunFrameLoop(App& app)
                         look.glass = app.opt.roomGlass; look.reflect = app.opt.roomReflect; look.light = app.opt.roomLight;
                         look.lightRgb = app.opt.roomLightColor;
                         look.env = app.opt.roomEnv;
-                        const RoomShading shading = MakeRoomShading(room, app.opt.room, app.opt.worldColor, screen.size.width * screen.size.height, look);
+                        const RoomShading shading = MakeRoomShading(room, RoomLevel(app.opt), app.opt.worldColor, screen.size.width * screen.size.height, look);
                         RoomConstants rc = MakeRoomConstants(room, shading, roomLayout, view, app.srcW, app.srcH, alpha);
                         if (luxuryRoom && app.luxuryScene && !app.luxuryFailed)
                         {
@@ -11600,8 +11651,8 @@ static void RunFrameLoop(App& app)
                                 app.luxury.DrawSize(app.eyeW, app.eyeH, f.w, f.h);
                                 rc.rpad6 = (float)f.w / (float)app.eyeW; rc.rpad7 = (float)f.h / (float)app.eyeH;
                                 f.time = (float)std::fmod(NowSeconds(), 7200.0);
-                                LuxuryLight(f, app.opt.room, app.opt.roomLight, app.opt.roomLightColor, shading.world);
-                                const float up = (float)std::min(std::max((tn - app.luxurySince) / 1.2, 0.0), 1.0);
+                                LuxuryLight(f, RoomLevel(app.opt), app.opt.roomLight, app.opt.roomLightColor, shading.world);
+                                const float up = (float)std::min(std::max((tn - app.luxurySince) / (app.luxuryScene->seconds < 1.0 ? 0.4 : 1.2), 0.0), 1.0);
                                 f.fade = up * up * (3.0f - 2.0f * up);
                                 f.glow = glowWanted; f.glowHalfW = view.glowHalfW; f.glowHalfH = view.glowHalfH; f.glowTexture = app.ambiTex.Get();
                                 f.gridX = (UINT)roomLayout.gridX; f.gridY = (UINT)roomLayout.gridY; f.emitters = (UINT)roomLayout.lampIndex();
@@ -11864,7 +11915,7 @@ static void RunFrameLoop(App& app)
         }
         app.controllerMenu.SetScene(room,screen.pose,app.opt.headLocked ? XrExtent2Df{} : screen.size,cylinder,mouseTarget,mouseWindow,menuFov);
         LifeVec vrexPosition;
-        bool vrexTarget=app.opt.life.vrex && app.controllerMenu.VrexEnabled() && app.opt.room>0 && !desktop.follow && !app.opt.headLocked &&
+        bool vrexTarget=app.opt.life.vrex && app.controllerMenu.VrexEnabled() && RoomShown(app.opt) && !desktop.follow && !app.opt.headLocked &&
             roomLife.GetVrexPosition(vrexPosition);
         XrVector3f vrexWorld{};
         if(vrexTarget)

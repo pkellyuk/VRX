@@ -335,7 +335,7 @@
     <value>Ambiente</value>
   </data>
   <data name="EnvironmentTip" xml:space="preserve">
-    <value>Onde a tela fica. Sala (padrão): a sala simples, limpa e tranquila, com paredes de vidro, reflexos e uma luz para escolher abaixo. Cinema no celeiro: um celeiro de madeira aberto ao pôr do sol, com cordões de luz, lanternas, fardos de feno e poltronas de couro marrom diante de um campo dourado. Lounge: um home theater - piso de carvalho com tapete, paredes revestidas com duas luminárias de cada lado, spots no teto (todos acesos pela luz da sala) e ripas de madeira atrás da tela. Cinema com poltronas: uma sala de cinema com fileiras de poltronas em degraus ao seu redor - cortinas de veludo, moldura preta em volta da tela, carpete estampado com luzes de degrau nos corredores e arandelas nas paredes acesas pela luz da sala; escolha sua poltrona abaixo, o que define a distância da tela. Cinema da masmorra: um salão de pedra abobadado com lustres, fogueiras, estandartes, gárgulas e raios de luar por janelas altas. Inferno: um cinema em uma caverna de rocha escura com fogueiras e rios de lava. Cinema neon cyberpunk: poltronas em degraus, iluminação ciano e magenta, painéis acústicos e telões da cidade. Cinema de nave estelar: poltronas em degraus entre anteparas de metal, nervuras iluminadas e janelas para estrelas e um planeta azul. Sala do futuro: um lounge acima das nuvens, com linhas ciano brilhantes e uma cidade flutuante lá fora. Céu: mármore creme e ouro sob um anel de céu, com ilhas flutuantes além dos arcos. Cinema da base lunar: um cinema em uma base na Lua, com vista para a Terra, um traje espacial e poltronas pretas. Home theater de luxo: um cinema particular em nogueira cor de mel e damasco vermelho, com boca de cena entalhada, fileiras de poltronas reclináveis de couro vermelho, luminárias de globo e teto estrelado. No celeiro, na masmorra, no inferno, na sala do futuro, no céu, na base lunar e no home theater de luxo, a luz da sala regula as luminárias e as fileiras ficam a 4,6, 6,5 e 8,4 m da tela; eles levam alguns segundos para carregar. Cada um é iluminado pela imagem como a sala, e o controle Sala define o quanto as superfícies refletem. Escolher um com a sala desligada liga a sala. Não funciona com “A tela segue minha cabeça”. Aplica na hora; salvo por jogo.</value>
+    <value>Onde a tela fica. Sala (padrão): a sala simples, limpa e tranquila, com paredes de vidro, reflexos e uma luz para escolher abaixo. Cinema no celeiro: um celeiro de madeira aberto ao pôr do sol, com cordões de luz, lanternas, fardos de feno e poltronas de couro marrom diante de um campo dourado. Lounge: um home theater - piso de carvalho com tapete, paredes revestidas com duas luminárias de cada lado, spots no teto (todos acesos pela luz da sala) e ripas de madeira atrás da tela. Cinema com poltronas: uma sala de cinema com fileiras de poltronas em degraus ao seu redor - cortinas de veludo, moldura preta em volta da tela, carpete estampado com luzes de degrau nos corredores e arandelas nas paredes acesas pela luz da sala; escolha sua poltrona abaixo, o que define a distância da tela. Cinema da masmorra: um salão de pedra abobadado com lustres, fogueiras, estandartes, gárgulas e raios de luar por janelas altas. Inferno: um cinema em uma caverna de rocha escura com fogueiras e rios de lava. Cinema neon cyberpunk: madeira escura traçada em neon vermelho e verde, com lanternas de papel, bambu e uma janela larga para nuvens à luz das estrelas. Cinema de nave estelar: poltronas em degraus entre anteparas de metal, nervuras iluminadas e janelas para estrelas e um planeta azul. Sala do futuro: um lounge acima das nuvens, com linhas ciano brilhantes e um mar de nuvens ao pôr do sol lá fora. Céu: mármore creme e ouro sob um anel de céu, com um sol radiante sobre as nuvens além dos arcos. Cinema da base lunar: um cinema em uma base na Lua, com vista para a Terra, um traje espacial e poltronas pretas. Cinema xeno: um salão biomecânico escuro de costelas, cabos e frascos com espécimes, com uma criatura adormecida acima do anel do teto. Cinema waifu: neon rosa, flores de cerejeira, lanternas de papel e uma figura de quimono. Cinema art déco: mármore preto, leques dourados e veludo bordô. Cinema gótico: abóbadas de pedra escura, vidro vermelho, gárgulas e velas. Cinema dos Templários: um salão de arenito com cavaleiros e estandartes brancos. Cinema patriota: mogno, colunas azuis, uma águia de bronze e um teto de estrelas. Cinema do Ano Novo Chinês: lanternas de seda, dragões dourados, flores de ameixeira e uma cabeça de leão. Cinema samurai: madeira e painéis de papel, uma armadura, espadas e um bordo vermelho. Cinema de cristal: mármore violeta, nervuras douradas, quartzo luminoso e um lustre de cristal. Home theater de luxo: um cinema particular em nogueira cor de mel e damasco vermelho, com boca de cena entalhada, fileiras de poltronas reclináveis de couro vermelho, luminárias de globo e teto estrelado. No celeiro, na masmorra, no inferno, na sala do futuro, no céu, na base lunar, no cinema neon, no cinema xeno, nos oito cinemas seguintes e no home theater de luxo, a luz da sala regula as luminárias e as fileiras ficam a 4,6, 6,5 e 8,4 m da tela; eles levam alguns segundos para carregar. Cada um é iluminado pela imagem como a sala, e o controle Sala define o quanto as superfícies refletem. Só a tela: nenhuma sala, apenas a tela. Escolher um com a sala desligada liga a sala. Não funciona com “A tela segue minha cabeça”. Aplica na hora; salvo por jogo.</value>
   </data>
   <data name="EnvironmentRoom" xml:space="preserve">
     <value>Sala (padrão)</value>
@@ -376,6 +376,36 @@
   <data name="EnvironmentMoon" xml:space="preserve">
     <value>Cinema da base lunar</value>
   </data>
+  <data name="EnvironmentXeno" xml:space="preserve">
+    <value>Cinema xeno</value>
+  </data>
+  <data name="EnvironmentWaifu" xml:space="preserve">
+    <value>Cinema waifu</value>
+  </data>
+  <data name="EnvironmentDeco" xml:space="preserve">
+    <value>Cinema art déco</value>
+  </data>
+  <data name="EnvironmentGothic" xml:space="preserve">
+    <value>Cinema gótico</value>
+  </data>
+  <data name="EnvironmentTemplar" xml:space="preserve">
+    <value>Cinema dos Templários</value>
+  </data>
+  <data name="EnvironmentPatriot" xml:space="preserve">
+    <value>Cinema patriota</value>
+  </data>
+  <data name="EnvironmentLunar" xml:space="preserve">
+    <value>Cinema do Ano Novo Chinês</value>
+  </data>
+  <data name="EnvironmentSamurai" xml:space="preserve">
+    <value>Cinema samurai</value>
+  </data>
+  <data name="EnvironmentCrystal" xml:space="preserve">
+    <value>Cinema de cristal</value>
+  </data>
+  <data name="EnvironmentNone" xml:space="preserve">
+    <value>Só a tela (sem sala)</value>
+  </data>
   <data name="Seat" xml:space="preserve">
     <value>Poltrona</value>
   </data>
@@ -406,7 +436,7 @@
     <value>Sala — paredes iluminadas pela tela</value>
   </data>
   <data name="RoomTip" xml:space="preserve">
-    <value>Coloca você em uma sala escura cujas paredes, piso e teto são iluminados pela imagem e pelo Ambilight, como uma TV ou uma tela de cinema em uma sala escura. 0 é desligado; valores maiores deixam as paredes mais claras, então elas refletem mais; 30-60 % parece um cinema. Com a sala ligada, a cor do mundo vira a luz ambiente da sala e a tela fica nivelada (um piso inclinado pareceria errado). Não funciona com “A tela segue minha cabeça”. O ambiente acima a transforma em cinema, lounge ou outro lugar. Vidro, reflexos e luz da sala estão abaixo. Aplica na hora; salvo por jogo.</value>
+    <value>Coloca você em uma sala escura cujas paredes, piso e teto são iluminados pela imagem e pelo Ambilight, como uma TV ou uma tela de cinema em uma sala escura. 0 desliga a sala simples e deixa só a tela, e escurece ao máximo qualquer outro ambiente; valores maiores deixam as paredes mais claras, então elas refletem mais; 30-60 % parece um cinema. Com a sala ligada, a cor do mundo vira a luz ambiente da sala e a tela fica nivelada (um piso inclinado pareceria errado). Não funciona com “A tela segue minha cabeça”. O ambiente acima a transforma em cinema, lounge ou outro lugar. A luz da sala está logo abaixo; vidro e reflexos ficam mais abaixo. Aplica na hora; salvo por jogo.</value>
   </data>
   <data name="GlassWalls" xml:space="preserve">
     <value>Paredes de vidro</value>
@@ -424,7 +454,7 @@
     <value>Luz da sala</value>
   </data>
   <data name="RoomLightTip" xml:space="preserve">
-    <value>Um painel de luz suave no teto, logo acima e atrás de você, para a sala continuar visível quando a imagem está escura. O quanto as paredes refletem essa luz depende de quão claras elas são (o controle Sala). No cinema, ela controla as arandelas e as luzes dos corredores; no lounge, os spots e as luminárias de parede. Nas salas temáticas, também diminui chamas, lava, neon e telões. Essas luzes decorativas também respondem ao controle Sala. 0 é desligado. Aplica na hora; salvo por jogo.</value>
+    <value>Um painel de luz suave no teto, logo acima e atrás de você, para a sala continuar visível quando a imagem está escura. O quanto as paredes refletem essa luz depende de quão claras elas são (o controle Sala). No cinema, ela controla as arandelas e as luzes dos corredores; no lounge, os spots e as luminárias de parede. Nas salas temáticas, também diminui chamas, lava, neon e telões. Essas luzes decorativas também respondem ao controle Sala. A vista externa de uma sala temática continua iluminada quando as luminárias são reduzidas. 0 é desligado. Aplica na hora; salvo por jogo.</value>
   </data>
   <data name="LightColour" xml:space="preserve">
     <value>Cor da luz</value>
@@ -1296,7 +1326,7 @@ Isso não pode ser desfeito. Os jogos que você ainda não configurou continuam 
     <value>Ambiente e assentos</value>
   </data>
   <data name="RoomCategorySurfaces" xml:space="preserve">
-    <value>Superfícies e iluminação</value>
+    <value>Superfícies</value>
   </data>
   <data name="RoomCategoryMusic" xml:space="preserve">
     <value>Visualizações de música</value>

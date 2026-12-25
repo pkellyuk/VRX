@@ -10,7 +10,6 @@ static const char* kNextAirHlsl = R"HLSL(
 static const float3 SUNLIT = float3(2.6, 1.05, 0.46), AMBIENT_LOW = float3(0.30, 0.19, 0.36), AMBIENT_HIGH = float3(0.34, 0.34, 0.66), MIST = float3(0.42, 0.29, 0.50), MIST_SUN = float3(0.40, 0.16, 0.02);
 static const float HAZE = 7500, MISTY = 0.96, AIR_THICK = 0.0065;
 static const float3 AIR = float3(0.276, 0.204, 0.432);
-static const float3 SEA_FAR = float3(0.190, 0.140, 0.360), SEA_NEAR = float3(0.110, 0.088, 0.270), SEA_LIGHT = float3(0.74, 0.44, 0.60), SEA_SUN = float3(1.10, 0.62, 0.42), SEA_EDGE = float3(1.0, 0.48, 0.24);
 )HLSL";
 
 static const char* kNextHlsl = R"HLSL(
@@ -40,14 +39,14 @@ float3 SkyAt(float3 d, float now)
         float veil = smoothstep(0.46, 0.80, c.g * 0.7 + c.b * 0.45) * smoothstep(0.03, 0.20, d.y);
         col = lerp(col, float3(0.72, 0.38, 0.52) + float3(0.55, 0.22, 0.05) * pow(s, 4), veil * 0.42);
     }
-    col = CloudSea(col, az, el, now);
-    return col;
+    float4 cloud = Vista(d);
+    return col * cloud.a + cloud.rgb + float3(1.0, 0.45, 0.16) * (0.16 * pow(s, 24) + 0.10 * pow(s, 200)) * (1 - cloud.a);
 }
 
 // The room's own lights and window along a mirrored ray.
 float3 ThemeMirror(float3 p, float3 r, float rough)
 {
-    float3 c = lerp(float3(0.040, 0.036, 0.055), float3(0.012, 0.012, 0.018), smoothstep(0, 0.6, -r.y));
+    float3 c = lerp(float3(0.040, 0.036, 0.055), float3(0.012, 0.012, 0.018), smoothstep(0, 0.6, -r.y)) * lerp(LAMPS, DAY, 0.5);
     if (r.x < -0.01)
     {
         // The window: the sky between its ribs.
@@ -56,14 +55,14 @@ float3 ThemeMirror(float3 p, float3 r, float rough)
         float sill = extra[2].x + 0.42 + (extra[2].y - extra[2].x) * smoothstep(extra[2].z, extra[2].w, q.z), soft = 0.05 + rough * t * 0.6;
         float in1 = smoothstep(-soft, soft, q.y - sill) * smoothstep(-soft, soft, q.z - glowRect.w) * smoothstep(-soft, soft, extra[3].y - q.z);
         float rib = abs(frac((q.z - glowRect.w) / extra[3].x + 0.5) - 0.5) * extra[3].x;
-        c = lerp(c, SkyBase(normalize(r + float3(0, 0.02, 0))) * 3.0, in1 * (1 - 0.8 * smoothstep(0.05 + soft, 0.05, rib) / (1 + 8 * soft)));
+        c = lerp(c, SkyBase(normalize(r + float3(0, 0.02, 0))) * 3.0 * DAY, in1 * (1 - 0.8 * smoothstep(0.05 + soft, 0.05, rib) / (1 + 8 * soft)));
     }
     else
     {
         float t = (hall.x * 0.92 - p.x) / max(r.x, 1e-3);
         float3 q = p + t * r;
         float rib = abs(frac((q.z - glowRect.w) / extra[3].x + 0.5) - 0.5) * extra[3].x;
-        c += WARM * 7.0 * Streak(rib, 0.017, rough * t * 0.22) * smoothstep(-1.0, 0.0, q.y) * step(0.02, r.x);
+        c += LAMPS * WARM * 7.0 * Streak(rib, 0.017, rough * t * 0.22) * smoothstep(-1.0, 0.0, q.y) * step(0.02, r.x);
     }
     if (r.y > 0.02)
     {
@@ -71,8 +70,8 @@ float3 ThemeMirror(float3 p, float3 r, float rough)
         if (t > 0)
         {
             float d = length(p.xz + t * r.xz - extra[0].xz), soft = 0.004 + rough * t * 0.30;
-            c = lerp(c, float3(0.05, 0.05, 0.07), smoothstep(1.7, 1.6, d));
-            c += WARM * 9.0 * Streak(d - 1.42, 0.030, soft) + float3(1.0, 0.72, 0.45) * 9.0 * Streak(d - 0.95, 0.035, soft) + float3(0.20, 0.75, 1.2) * 9.0 * Streak(d - 0.50, 0.030, soft) + CYAN * 1.2 * exp(-d * d / (0.09 + soft));
+            c = lerp(c, LAMPS * float3(0.05, 0.05, 0.07), smoothstep(1.7, 1.6, d));
+            c += LAMPS * (WARM * 9.0 * Streak(d - 1.42, 0.030, soft) + float3(1.0, 0.72, 0.45) * 9.0 * Streak(d - 0.95, 0.035, soft) + float3(0.20, 0.75, 1.2) * 9.0 * Streak(d - 0.50, 0.030, soft) + CYAN * 1.2 * exp(-d * d / (0.09 + soft)));
         }
     }
     if (r.z < -0.02)
@@ -82,10 +81,10 @@ float3 ThemeMirror(float3 p, float3 r, float rough)
         {
             float2 q = p.xy + t * r.xy;
             float d = RoundRect(q, float2(-extra[1].x, extra[1].z), float2(extra[1].x, extra[1].y), extra[1].w), soft = 0.004 + rough * t * 0.28;
-            c += float3(0.18, 0.72, 1.2) * 9.0 * Streak(d, 0.022, soft) + WARM * 6.0 * Streak(d - 0.37, 0.014, soft);
+            c += LAMPS * (float3(0.18, 0.72, 1.2) * 9.0 * Streak(d, 0.022, soft) + WARM * 6.0 * Streak(d - 0.37, 0.014, soft));
         }
     }
-    return c * lampColour.w;
+    return c;
 }
 
 // Thin printed circuits: runs of line with angled corners and pads, in a band u along, v across.
@@ -105,46 +104,13 @@ float Traces(float2 q, float2 aa)
 )HLSL";
 
 static const char* kNextMaterialsHlsl = R"HLSL(
-    float now = misc.x, power = level * room;
+    float now = misc.x, day = DAY * room; float3 power = LAMPS * room;
     if (mat >= 43 && mat <= 47)
     {
         // Outside.
         float3 o;
-        if (mat == 43) o = SkyAt(-v, now);
-        else if (mat == 44)
-        {
-            // Silver towers; their windows by the storey.
-            float2 q = i.uv / float2(3.4, 4.6), cell = floor(q), f = frac(q), w = max(fwidth(q), 1e-4);
-            float blur = saturate(max(w.x, w.y) * 1.3 - 0.35), h = Hash(cell + seed * 191);
-            float pane = smoothstep(0.12, 0.22, f.x) * smoothstep(0.88, 0.78, f.x) * smoothstep(0.20, 0.30, f.y) * smoothstep(0.85, 0.75, f.y);
-            float3 hue = frac(h * 31) < 0.75 ? float3(1.0, 0.60, 0.28) : float3(0.45, 0.80, 1.0);
-            float3 lit = lerp(pane * step(0.60, h) * hue * (0.5 + 1.0 * frac(h * 17)), float3(0.80, 0.62, 0.45) * 0.13, blur);
-            float band = smoothstep(0.90, 1.0, frac(i.uv.y / 37 + seed)) * saturate(1.5 - max(w.x, w.y));
-            float3 a = lerp(float3(0.34, 0.33, 0.44), float3(0.20, 0.22, 0.34), frac(seed * 7)) * (0.85 + 0.15 * pane);
-            if (abs(n.y) > 0.75) { lit = 0; band = 0; a = float3(0.24, 0.25, 0.32); }
-            float3 mirror = SkyBase(reflect(-v, n)) * 0.42;
-            o = Outside(a, n, i.p, v, dist, lit * 1.25 + band * float3(0.4, 0.8, 1.1) * 0.8 + mirror * pow(1 - saturate(dot(n, v)), 2) + mirror * 0.25, now);
-        }
-        else if (mat == 45)
-        {
-            float2 q = i.uv * 0.02;
-            float grain = Noise2(q * 3 + seed * 9) * 0.5 + Noise2(q * 9) * 0.3 + Noise2(q * 27) * 0.2;
-            float3 rock = float3(0.27, 0.215, 0.26) * (0.45 + 1.1 * grain) * (0.72 + 0.4 * Noise2(float2(i.p.y * 0.09, seed * 7 + grain * 2)));
-            float green = smoothstep(0.35, 0.65, n.y + 0.25 * (grain - 0.5)) + 0.45 * smoothstep(-28, 4, i.p.y - 0.0 * dist) * smoothstep(0.55, 0.75, Noise2(i.uv * 0.09)) * step(-0.2, n.y);
-            o = Outside(lerp(rock, float3(0.105, 0.20, 0.095) * (0.6 + 0.9 * grain), saturate(green)), n, i.p, v, dist, 0, now);
-        }
-        else if (mat == 46)
-        {
-            float a = Noise2(float2(i.uv.x * 0.55, i.uv.y * 0.035 - now * 0.55)) * 0.6 + Noise2(float2(i.uv.x * 1.6, i.uv.y * 0.09 - now * 1.1)) * 0.4;
-            o = Outside(lerp(0.45, 0.95, a) * float3(0.80, 0.88, 1.0), n, i.p, v, dist, 0.10 + 0.16 * a, now);
-        }
-        else
-        {
-            float trim = seed > 0.01 ? step(0.93, frac(i.uv.x * 0.23 + seed)) : 0;
-            float edge = seed < 0.01 && i.uv.y > 0.86 && i.uv.y < 0.97 ? 1 : 0;
-            o = Outside(float3(0.36, 0.35, 0.44), n, i.p, v, dist, trim * float3(0.5, 0.9, 1.2) * 0.9 + edge * float3(0.35, 0.75, 1.1) * 0.55 + SkyBase(reflect(-v, n)) * 0.22, now);
-        }
-        emission = o * power * 3.5; albedo = 0; coat = 0;
+        o = SkyAt(-v, now);
+        emission = o * day * 3.5; albedo = 0; coat = 0;
     }
     else if (mat == 32)
     {
@@ -211,13 +177,13 @@ static const char* kNextMaterialsHlsl = R"HLSL(
         // Petals: pale at the edge, deep at the heart, lit through.
         float3 c = lerp(float3(0.62, 0.055, 0.180), float3(0.90, 0.42, 0.60), saturate(i.uv.x * 1.15)) * lerp(0.85, 1.12, frac(seed * 5.7));
         albedo = c; gloss = 0.2; coat = 0; sheen = 0.25;
-        emission = c * float3(0.75, 0.42, 0.55) * power * 0.33;
+        emission = c * float3(0.75, 0.42, 0.55) * day * 0.33;
     }
     else if (mat == 49)
     {
         float rib = 1 - 0.35 * saturate(1 - i.uv.y * 6);
         albedo = lerp(float3(0.045, 0.115, 0.030), float3(0.105, 0.185, 0.050), frac(seed * 3.3)) * rib; gloss = 0.45; f0 = 0.04;
-        emission = albedo * power * 0.35;
+        emission = albedo * day * 0.35;
     }
     else if (mat == 50) { float g = Noise2(i.uv * float2(60, 14)) * 0.6 + Noise2(i.uv * float2(160, 40)) * 0.4; albedo = float3(0.085, 0.055, 0.042) * lerp(0.45, 1.5, g); gloss = 0.2; }
     else if (mat == 51) { albedo = float3(0.72, 0.60, 0.36) * lerp(0.82, 1.1, frac(seed * 7.7)); gloss = 0.25; }
@@ -236,7 +202,7 @@ static const char* kNextLightMain = R"HLSL(
 float4 main(VOut i, float4 at : SV_Position) : SV_Target
 {
     uint mat = i.mat.x;
-    float now = misc.x, power = lampColour.w * house.w * eye.w, seed = i.mat.y / 255.0;
+    float3 power = LAMPS * house.w * eye.w; float now = misc.x, seed = i.mat.y / 255.0;
     float3 v = normalize(eye.xyz - i.p), n = normalize(i.n);
     float nv = abs(dot(n, v));
     if (mat == 40)
@@ -306,7 +272,8 @@ G main(uint id : SV_VertexID)
 float4 main(G i) : SV_Target
 {
     float a = saturate(1 - length(i.q));
-    return float4(i.c * (0.10 * a * a + 0.05 * pow(a, 5)) * saturate(lampColour.w * house.w * 3.0) * eye.w, 0);
+    float3 hue = lampColour.rgb / max(lampColour.w * 175.0, 1e-3);
+    return float4(i.c * hue * (0.10 * a * a + 0.05 * pow(a, 5)) * saturate(lampColour.w * house.w * 3.0) * eye.w, 0);
 }
 #endif
 )HLSL";

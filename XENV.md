@@ -13,33 +13,43 @@ Room section dresses the same room as other places:
 | **Lounge** | A home theatre: an oak floor of boards with a rug under and in front of you, panelled walls (a dado rail, grooved panels below it, a skirting board) with two lamps on each side wall, six downlights in the ceiling, and timber slats on the dark wall behind the screen. |
 | **Dungeon cinema** | A vaulted stone hall with chandeliers, fires and moonbeams: a modelled hall. |
 | **Hell** | A cavern cinema with fires and rivers of lava: a modelled hall. |
-| **Cyberpunk neon cinema** | Tiered blue-black seats, graphite acoustic fins, cyan upright lights, magenta rails and ceiling strips, illuminated city displays, control panels and blue aisle lighting. |
+| **Cyberpunk neon cinema** | Black timber drawn in red and green neon, with a wide window on starlit clouds: a modelled hall. |
 | **Starship cinema** | Tiered slate-blue seats inside brushed-alloy bulkheads, illuminated structural ribs, technical panels, ceiling vents, hazard markings and framed space-view ports showing stars, nebula haze and a blue planet. |
-| **Future Room** | A lounge above the clouds with a floating city outside: a modelled hall. |
+| **Future Room** | A lounge above the clouds with a sea of clouds at sunset outside: a modelled hall. |
 | **Heaven** | Cream marble and gold under a ring of sky: a modelled hall. |
 | **Moonbase cinema** | A cinema in a base on the Moon, with a view of the Earth: a modelled hall. |
+| **Xeno cinema** | A dark biomechanical hall of ribs, cables and specimen jars: a modelled hall. |
+| **Waifu cinema** | A modelled hall. |
+| **Art deco cinema** | A modelled hall. |
+| **Gothic cinema** | A modelled hall. |
+| **Knights Templar cinema** | A modelled hall. |
+| **Patriot cinema** | A modelled hall. |
+| **Chinese New Year cinema** | A modelled hall. |
+| **Samurai cinema** | A modelled hall. |
+| **Crystal cinema** | A modelled hall. |
 | **Luxury home theatre** | A private cinema in honey walnut and red damask: a carved proscenium, three rows of red leather recliners, opal globe lamps and a painted night sky lit by blue coves. It is a real mesh with its own renderer: see [XLUXURY.md](XLUXURY.md). |
 
-The seven modelled halls (open air 2, dungeon 5, hell 6, future 9, luxury 10, heaven 11 and
-moonbase 12; `RoomIsHall`) are meshes with their own light and renderer. Until one is built the
+The seventeen modelled halls (open air 2, dungeon 5, hell 6, cyberpunk 7, future 9, luxury 10,
+heaven 11, moonbase 12, xeno 13 and the eight themed cinemas 14 to 21; `RoomIsHall`) are meshes with their own light and renderer. Until one is built the
 room is plain, in the hall's colours, with a panel that asks to wait. The first versions of the
-open air (a field under the stars), the dungeon, hell and the Future Room were drawn on the room's
+open air (a field under the stars), the dungeon, hell, the neon cinema and the Future Room were drawn on the room's
 six faces or by a shader of their own; the halls replaced them.
 
 Room and Room light dim the decorative emission: neon, displays and aisle lights. Sconces and
 lounge downlights follow the unsaturated lamp strength, so they dim across the control's whole
-range. The desktop's control snapshot accepts environment values 0-12.
+range. The desktop's control snapshot accepts environment values 0-21.
 
-The futuristic cinemas (7 and 8) use the theatre's actual seat mesh, row layout and
-front/middle/back seat selection, with their own upholstery, technical flooring and
-cyan step lights. `room_future.h` shares their materials
+The starship cinema (8) uses the theatre's actual seat mesh, row layout and
+front/middle/back seat selection, with its own upholstery, technical flooring and
+cyan step lights. `room_future.h` shares its materials
 between C++ and HLSL (through the adapters in `room_themes.h`), so the GPU self-test compares the same
 materials in both eyes. Details filter over pixel footprints.
 The starfield is sampled from the view ray, so it stays distant behind the viewports
-as the head moves. Use `--room-env=cyberpunk` or `--room-env=starship` from the command line.
+as the head moves. Use `--room-env=starship` from the command line.
 
 The environments share the room's picture and ambilight emitters and lightmap. The
-Room slider still sets how much the surfaces reflect (0 is off). The **Room light** is the
+Room slider still sets how much the surfaces reflect (at 0 the plain room is off; any other
+environment stays, at its dimmest, and **Screen only** in the list is no room at all). The **Room light** is the
 cinema's sconces, the lounge's downlights and lamps, and a hall's own lamps. **Glass walls** and **Reflections** belong to the room alone and rest
 in the others. Everything is per game and applies live; picking an environment while the
 room is off turns the room on at 20% so that the choice shows at once. A profile saved before
@@ -101,8 +111,8 @@ An environment is a value, `kRoomEnvRoom`, `kRoomEnvCinema`,
 
 ## Tests
 
-- **`SelfTestRoom`** (`--selftest`) adds ten cases, {flat, curved} x {cinema, lounge,
-  theatre, cyberpunk, starship}, each with the room light at 50%, in two dispatches that between them see each
+- **`SelfTestRoom`** (`--selftest`) adds eight cases, {flat, curved} x {cinema, lounge,
+  theatre, starship}, each with the room light at 50%, in two dispatches that between them see each
   environment's details. Each compares the emitters, all 24,576 lightmap texels (within
   half-float precision) and every eye pixel (within 2 levels) with `room.h`, and requires the
   details on screen: the cinema's masking, sconces, their light and step lights; the lounge's rug, seams,

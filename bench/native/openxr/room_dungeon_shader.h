@@ -35,19 +35,19 @@ float BayOf(float z) { float b = extra[3].x; return (frac((z - glowRect.w) / b) 
 
 float3 ThemeMirror(float3 p, float3 r, float rough)
 {
-    float3 c = lerp(float3(0.050, 0.026, 0.012), float3(0.022, 0.012, 0.007), smoothstep(-0.1, 0.7, abs(r.y)));
+    float3 c = lerp(float3(0.050, 0.026, 0.012), float3(0.022, 0.012, 0.007), smoothstep(-0.1, 0.7, abs(r.y))) * lerp(LAMPS, DAY, 0.2);
     if (r.x < -0.02)
     {
         float t = (-hall.x - p.x) / r.x; float3 q = p + t * r;
-        if (q.z > glowRect.w && q.z < extra[3].y) c += MOON * 1.5 * InWindow(float2(BayOf(q.z), q.y), 0.02 + rough * t * 0.45, false);
+        if (q.z > glowRect.w && q.z < extra[3].y) c += DAY * MOON * 1.5 * InWindow(float2(BayOf(q.z), q.y), 0.02 + rough * t * 0.45, false);
     }
     if (r.y > 0.02)
     {
         // The great hoop of candles.
         float t = (extra[0].y + 0.15 - p.y) / r.y;
-        if (t > 0) { float d = length(p.xz + t * r.xz - extra[0].xz); c += FLAMES * 1.6 * Streak(d - extra[0].w, 0.035, 0.03 + rough * t * 0.35); }
+        if (t > 0) { float d = length(p.xz + t * r.xz - extra[0].xz); c += LAMPS * FLAMES * 1.6 * Streak(d - extra[0].w, 0.035, 0.03 + rough * t * 0.35); }
     }
-    return c * lampColour.w;
+    return c;
 }
 // The house's mark: a dragon coiled in a lozenge, on -1..1. x: the lozenge's lines, y: the dragon.
 float2 Emblem(float2 p)
@@ -67,7 +67,7 @@ float2 Emblem(float2 p)
 )HLSL";
 
 static const char* kDungeonMaterialsHlsl = R"HLSL(
-    float now = misc.x, power = level * room;
+    float now = misc.x, day = DAY * room; float3 power = LAMPS * room;
     float hollow = smoothstep(0.20, 0.95, i.lamp.w);
     float flicker = 0.94 + 0.06 * sin(now * 5.1 + i.p.x * 3) * sin(now * 7.7 + i.p.z * 2);
     if (mat == 16)
@@ -155,7 +155,7 @@ static const char* kDungeonMaterialsHlsl = R"HLSL(
         float sky_ = Fbm2(out_ * float2(1.1, 1.5) + 2), hill = smoothstep(-0.10, 0.10, out_.y - 0.20 - 0.9 * Fbm2(float2(out_.x * 0.9, 1.7)) + 0.25);
         float3 c = lerp(float3(0.10, 0.17, 0.30), lerp(float3(0.10, 0.27, 0.72), float3(0.42, 0.78, 1.40), sky_ * sky_ * 1.5), 0.30 + 0.70 * hill) * tone * (0.75 + 0.5 * bend);
         c += float3(0.6, 0.8, 1.0) * 0.55 * smoothstep(0.50, 0.95, 1 - (q.y - extra[1].y) / 0.16 + 0.5 * Noise2(q * 40) - 0.35);
-        emission = c * (1 - lead) * power * 1.75; albedo = 0.012 * lead; metal = 0.05 * lead; gloss = 0.6;
+        emission = c * (1 - lead) * day * 1.75; albedo = 0.012 * lead; metal = 0.05 * lead; gloss = 0.6;
         float2 b = normalize(g + 1e-4) * smoothstep(0.42, 0.5, max(abs(g.x), abs(g.y))); slope = b * 0.5; coat = 0;
     }
     else if (mat == 21)
@@ -201,7 +201,7 @@ static const char* kDungeonMaterialsHlsl = R"HLSL(
         if (t > 0.35 && t < 6.5 && q.z > glowRect.w && q.z < extra[3].y)
         {
             float in_ = InWindow(float2(BayOf(q.z), q.y), 0.012 + t * 0.011, true);
-            emission += albedo * MOON * in_ * saturate(dot(n, -extra[2].xyz)) * smoothstep(0.30, 0.85, i.lamp.w) * power * 1.9;
+            emission += albedo * MOON * in_ * saturate(dot(n, -extra[2].xyz)) * smoothstep(0.30, 0.85, i.lamp.w) * day * 1.9;
         }
     }
 )HLSL";
@@ -211,12 +211,13 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
 {
     // Moonlight in the dust: soft at its edges, thinning as it falls, gone where a sheet is seen edge on.
     float3 v = normalize(eye.xyz - i.p), n = normalize(i.n);
-    float u = 2 * i.uv.x - 1, d = i.uv.y, power = lampColour.w * house.w * eye.w;
+    float u = 2 * i.uv.x - 1, d = i.uv.y, power = DAY * house.w * eye.w;
     float soft = exp(-u * u * 4.2) - 0.015, fall = smoothstep(0.0, 0.05, d) * pow(saturate(1 - d), 1.35), face = smoothstep(0.05, 0.75, abs(dot(n, v)));
-    float streaks = 0.72 + 0.56 * Noise2(float2(u * 7 + 13, d * 1.2 + misc.x * 0.02)), dust = 0.80 + 0.40 * Fbm2(i.p.zy * 1.6 + float2(misc.x * 0.035, misc.x * 0.02));
+    // (No pattern to speak of: on a sheet it would look painted. Only a breath of dust, on the move.)
+    float dust = 0.95 + 0.10 * Noise2(i.p.zy * 0.9 + i.p.x * 0.7 + float2(misc.x * 0.09, -misc.x * 0.05));
     float near_ = smoothstep(0.4, 1.6, length(eye.xyz - i.p));
-    float3 c = MOON * saturate(soft) * fall * face * streaks * dust * near_ * 0.30 * power;
-    c += (Hash(at.xy) - 0.5) * 0.0025 * step(0.0005, c.b);
+    float3 c = MOON * saturate(soft) * fall * face * dust * near_ * 0.15 * power;
+    c += (Hash(at.xy) - 0.5) * 0.12 * c;                 // (against bands; any more is grain)
     return float4(max(c, 0), 0);
 }
 #endif

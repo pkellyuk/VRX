@@ -615,133 +615,14 @@ inline void BuildLoungeLines(Builder& b, const Hall& h)
 
 // ------------------------------------------------------------------- outside
 inline bool Outdoors(int mat) { return (mat >= Heaven && mat <= Craft) || (mat >= Meadow && mat <= Grass) || mat == Moonscape; }
-inline bool InLight(int mat) { return (mat >= Pane && mat <= HoloCity) || mat == HoloRing || mat == Shaft; }            // drawn as added light: no part of the solid mesh
+inline bool InLight(int mat) { return (mat >= Pane && mat <= HoloCity) || mat == HoloRing || mat == Shaft || mat == Halo || mat == XenoGlass || mat == ShowGlass || mat == SalonGlass; }            // drawn as added light: no part of the solid mesh
 inline V3 Afar(float az, float d, float y) { return V3(-d * std::sin(az), y, -d * std::cos(az)); }
-
-inline void Tower(Builder& b, const V3& foot, float r, float tall, int kind, uint32_t id)
-{
-    b.mat = City; b.NewPiece();
-    auto prism = [&](const std::vector<P2>& p, int sides, float turn)
-    {
-        // Flat sides, so that they catch the sun one by one. u: metres round it, v: metres up.
-        for (size_t q = 0; q + 1 < p.size(); q++) for (int s = 0; s < sides; s++)
-        {
-            const float a0 = turn + 2 * kPi * (float)s / sides, a1 = turn + 2 * kPi * (float)(s + 1) / sides, am = 0.5f * (a0 + a1), slope = (p[q].a - p[q + 1].a) / Max(std::fabs(p[q].b - p[q + 1].b), 0.01f);
-            const V3 n = Norm(V3(std::cos(am), -slope, std::sin(am)));
-            auto at = [&](float a, const P2& k) { return foot + V3(k.a * std::cos(a), k.b, k.a * std::sin(a)); };
-            const float wide = 2 * r * std::sin(kPi / sides);
-            const uint32_t i = b.Add(at(a0, p[q]), n, (float)s * wide, p[q].b);
-            b.Add(at(a1, p[q]), n, (float)(s + 1) * wide, p[q].b); b.Add(at(a1, p[q + 1]), n, (float)(s + 1) * wide, p[q + 1].b); b.Add(at(a0, p[q + 1]), n, (float)s * wide, p[q + 1].b);
-            b.Quad(i, i + 1, i + 2, i + 3);
-        }
-    };
-    const float turn = 6.28f * Hash01(id, 1);
-    if (kind == 0) prism({ { 0.05f * r, tall * 1.32f }, { 0.10f * r, tall * 1.02f }, { 0.55f * r, tall * 0.90f }, { 0.72f * r, tall * 0.62f }, { 0.92f * r, tall * 0.60f }, { r, 0.0f } }, 8, turn);
-    else if (kind == 1) prism({ { 0.02f * r, tall * 1.18f }, { 0.34f * r, tall * 0.82f }, { 0.80f * r, tall * 0.42f }, { r, 0.0f } }, 6, turn);
-    else if (kind == 2) prism({ { 0.0f, tall }, { 0.82f * r, tall * 0.985f }, { 0.86f * r, tall * 0.80f }, { r, tall * 0.79f }, { r, 0.0f } }, 4, turn);
-    else prism({ { 0.03f * r, tall * 1.25f }, { 0.05f * r, tall * 0.97f }, { 0.62f * r, tall * 0.93f }, { 1.25f * r, tall * 0.86f }, { 1.25f * r, tall * 0.83f }, { 0.55f * r, tall * 0.77f }, { 0.62f * r, 0.0f } }, 10, turn);
-}
-
-inline void Island(Builder& b, const V3& c, float R, float depth, float tall, int towers, bool saucer, uint32_t id, bool spires = false)
-{
-    // The hanging rock.
-    b.mat = Isle; b.NewPiece();
-    b.Surface(64, 26, [&](float u, float v)
-    {
-        const float a = 2 * kPi * u, ca = std::cos(a), sa = std::sin(a);
-        const V3 dir(ca * 1.6f, v * 2.2f, sa * 1.6f);
-        const float crag = Crag(dir * 1.7f + V3((float)(id % 17), 0, 0), 700 + id % 9), fine = Crag(dir * 5.0f, 720);
-        const float r = R * std::pow(1 - v, 0.78f) * (0.86f + 0.30f * crag + 0.08f * fine) + 0.004f * R;
-        return c + V3(r * ca, -depth * std::pow(v, 1.15f) * (0.80f + 0.45f * crag), r * sa);
-    }, [&](float u, float v) { return P2{ u * 6.28f * R, v * depth }; }, [&](const V3& p) { return V3(p.x - c.x, -0.25f * R, p.z - c.z); });
-    b.Surface(48, 8, [&](float u, float v)
-    {
-        const float a = 2 * kPi * u, crag = Crag(V3(std::cos(a) * 1.6f, 0, std::sin(a) * 1.6f) * 1.7f + V3((float)(id % 17), 0, 0), 700 + id % 9);
-        const float r = R * v * (0.88f + 0.30f * crag);
-        return c + V3(r * std::cos(a), 0.05f * R * (1 - v * v) + 0.03f * R * Noise3(V3(r * std::cos(a), 0, r * std::sin(a)) * (6.0f / R), 731), r * std::sin(a));
-    }, [&](float u, float v) { return P2{ u, v * R }; }, [&](const V3&) { return V3(0, 1, 0); });
-    if (saucer)
-    {
-        b.mat = City; b.NewPiece();
-        b.Lathe(c, { { 0.30f * R, 0.20f * R }, { 0.62f * R, 0.15f * R }, { 1.12f * R, 0.075f * R }, { 1.20f * R, 0.055f * R }, { 1.20f * R, 0.030f * R }, { 1.10f * R, 0.010f * R }, { 0.80f * R, -0.05f * R } }, 72);
-        b.Lathe(c, { { 0.20f * R, 0.30f * R }, { 0.50f * R, 0.27f * R }, { 0.56f * R, 0.25f * R }, { 0.56f * R, 0.225f * R }, { 0.44f * R, 0.17f * R } }, 56);
-    }
-    const float ground = saucer ? 0.12f * R : 0.04f * R;
-    for (int k = 0; k < towers; k++)
-    {
-        const float a = 2.39996f * (float)k + Hash01(id, k, 3), q = R * 0.80f * std::sqrt(((float)k + 0.3f) / (float)towers), fall = std::exp(-3.0f * q * q / (R * R));
-        const float hgt = tall * (k == 0 ? 1.0f : (0.14f + 0.72f * fall * (0.35f + 0.65f * Hash01(id, k, 4))));
-        Tower(b, c + V3(q * std::cos(a), ground * (1 - 0.6f * q / R), q * std::sin(a)), (k == 0 ? 0.075f : 0.030f + 0.032f * Hash01(id, k, 5)) * R, hgt, k == 0 ? 0 : (int)(Hash(id, k, 6) % (spires ? 2 : 4)), Hash(id, k, 7));
-    }
-}
-
-inline void Ship(Builder& b, const V3& at, const V3& heading, float l, uint8_t id)
-{
-    const V3 f = Norm(heading), s = Norm(Cross(f, V3(0, 1, 0))), u = Cross(s, f);
-    auto P = [&](float a, float y, float z) { return at + f * (a * l) + u * (y * l) + s * (z * l); };
-    b.mat = Craft; b.NewPiece(); b.seed = id;
-    b.Surface(20, 14, [&](float p, float q)
-    {
-        const float a = Mix(-0.5f, 0.5f, p), t = 2 * kPi * q, r = 0.085f * std::pow(Sat(1 - std::pow(std::fabs(a * 2 + 0.25f) / 1.25f, 2.2f)), 0.6f) + 0.002f;
-        return P(a, r * 0.62f * std::sin(t), r * 1.25f * std::cos(t));
-    }, [&](float p, float q) { return P2{ p * l, q * l * 0.3f }; }, [&](const V3& p) { return p - at - f * Dot(p - at, f); });
-    for (int e = -1; e <= 1; e += 2)
-        b.Surface(6, 4, [&](float p, float q) { return P(Mix(0.10f, -0.40f, p) - 0.18f * q, 0.012f - 0.05f * q, (float)e * Mix(0.06f, 0.34f, q)); }, [&](float p, float q) { return P2{ p * l * 0.3f, q * l * 0.3f }; }, [&](const V3&) { return V3(0, 1, 0); });
-}
 
 inline void BuildOutside(Builder& b, const Hall& h)
 {
     // The sky: its colours are the shader's, by direction.
     b.mat = Heaven; b.NewPiece();
     b.Surface(48, 24, [&](float u, float v) { const float a = 2 * kPi * u, e = kPi * (v - 0.5f); return V3(6000.0f * std::cos(e) * std::cos(a), 6000.0f * std::sin(e), 6000.0f * std::cos(e) * std::sin(a)); }, [&](float u, float v) { return P2{ u, v }; }, [&](const V3& p) { return p * -1.0f; });
-    struct Place { float az, d, y, R, depth, tall; int towers; bool saucer; };
-    const Place all[] = {
-        { 1.13f, 760, 30, 150, 150, 270, 64, true }, { 0.905f, 1250, 70, 170, 210, 250, 58, true }, { 1.02f, 900, -62, 105, 90, 44, 16, false }, { 0.725f, 2100, 60, 130, 130, 200, 34, true },
-        { 1.62f, 980, 95, 170, 190, 280, 60, true }, { 2.05f, 1500, 40, 190, 170, 260, 50, true }, { 1.36f, 1900, 10, 140, 150, 210, 34, true }, { 0.83f, 3000, 75, 90, 110, 120, 18, true },
-        { 0.965f, 3400, -20, 120, 100, 160, 22, false }, { 1.83f, 2600, 120, 150, 150, 210, 26, true }, { 0.66f, 1500, 0, 90, 80, 150, 24, true } };
-    uint32_t id = 3;
-    for (const Place& p : all) { Island(b, Afar(p.az, p.d, p.y), p.R, p.depth, p.tall, p.towers, p.saucer, id); id += 5; }
-    // The falls from the green island, into the clouds.
-    b.mat = Falls; b.NewPiece();
-    const V3 c = Afar(1.02f, 900, -62);
-    const V3 to = Norm(V3(-c.x, 0, -c.z)), across(to.z, 0, -to.x);
-    for (int k = 0; k < 2; k++)
-        b.Surface(10, 16, [&](float u, float v) { const float s = (2 * u - 1) * (k ? 9.0f : 24.0f) * (1 + 0.25f * v) + (k ? 52.0f : -8.0f); return c + to * (101.0f + 16.0f * std::sqrt(v) - 0.0022f * s * s) + across * s + V3(0, 2.0f - 190.0f * v * v - 25.0f * v, 0); },
-                  [&](float u, float v) { return P2{ (2 * u - 1) * (k ? 9.0f : 24.0f), v * 200.0f }; }, [&](const V3&) { return to; });
-    // The skyway: from past the big city, sweeping between the islands and down.
-    const V3 way[] = { Afar(1.75f, 620, 6), Afar(1.45f, 560, 4), Afar(1.20f, 590, 1), Afar(1.00f, 640, -14), Afar(0.88f, 760, -34), Afar(0.85f, 930, -70), Afar(0.90f, 1080, -120) };
-    const int n = (int)(sizeof(way) / sizeof(way[0]));
-    std::vector<V3> road;
-    for (int k = 0; k + 1 < n; k++) for (int s = 0; s < 18; s++)
-    {
-        const float t = (float)s / 18;
-        const V3 p0 = way[std::max(k - 1, 0)], p1 = way[k], p2 = way[k + 1], p3 = way[std::min(k + 2, n - 1)];
-        road.push_back((p1 * 2.0f + (p2 - p0) * t + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * (t * t) + (p1 * 3.0f - p0 - p2 * 3.0f + p3) * (t * t * t)) * 0.5f);
-    }
-    auto ribbon = [&](float da, float db, float ya, float yb, uint8_t mat, uint8_t seed)
-    {
-        b.mat = mat; b.NewPiece(); b.seed = seed;
-        const uint32_t base = (uint32_t)b.mesh.v.size();
-        float run = 0;
-        for (size_t k = 0; k < road.size(); k++)
-        {
-            const V3 dir = Norm(road[std::min(k + 1, road.size() - 1)] - road[k ? k - 1 : 0]), side = Norm(Cross(dir, V3(0, 1, 0)));
-            if (k) run += Len(road[k] - road[k - 1]);
-            const V3 a = road[k] + side * da + V3(0, ya, 0), c1 = road[k] + side * db + V3(0, yb, 0);
-            V3 nn = Norm(Cross(c1 - a, dir));
-            if (nn.y * (ya + yb > -1.0f ? 1.0f : -1.0f) < 0) nn = nn * -1.0f;
-            b.Add(a, nn, run, 0); b.Add(c1, nn, run, 1);
-        }
-        for (uint32_t k = 0; k + 1 < road.size(); k++) b.Quad(base + 2 * k, base + 2 * k + 1, base + 2 * k + 3, base + 2 * k + 2);
-    };
-    ribbon(-11, 11, 0, 0, Craft, 0); ribbon(-11, -13, 0, 2.6f, Craft, 0); ribbon(11, 13, 0, 2.6f, Craft, 0); ribbon(-13, 0, 2.6f, -7, Craft, 0); ribbon(13, 0, 2.6f, -7, Craft, 0);
-    for (size_t k = 24; k < road.size(); k += 13)
-    {
-        b.mat = Craft; b.NewPiece(); b.seed = 0;
-        b.Lathe(road[k] + V3(0, -8, 0), { { 3.0f, 0.0f }, { 4.0f, -30.0f }, { 7.0f, -220.0f } }, 12);
-    }
-    const V3 left(-0.8f, 0.02f, -0.6f), right(0.75f, 0.0f, 0.66f);
-    Ship(b, Afar(0.955f, 420, 62), right, 34, 40); Ship(b, Afar(0.800f, 520, 40), left, 36, 90); Ship(b, Afar(1.28f, 380, 70), left, 26, 150); Ship(b, Afar(1.55f, 460, 30), right, 38, 200); Ship(b, Afar(0.87f, 900, 4), right, 40, 230);
     // The glass itself: only what it reflects is drawn.
     b.mat = Pane; b.NewPiece();
     b.Surface(60, 26, [&](float u, float v) { return DomeAt(h, Mix(0.0f, kGlassTo, v), Mix(h.zF, h.zB, u)); }, [&](float u, float v) { return P2{ Mix(h.zF, h.zB, u), v * 5.2f }; }, [&](const V3& p) { return V3(-p.x, 0.6f - p.y, 0); });

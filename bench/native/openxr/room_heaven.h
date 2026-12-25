@@ -572,24 +572,6 @@ inline void BuildHeavenOutside(Builder& b)
 {
     b.mat = Heaven; b.NewPiece();
     b.Surface(48, 24, [&](float u, float v) { const float a = 2 * kPi * u, e = kPi * (v - 0.5f); return V3(6000.0f * std::cos(e) * std::cos(a), 6000.0f * std::sin(e), 6000.0f * std::cos(e) * std::sin(a)); }, [&](float u, float v) { return P2{ u, v }; }, [&](const V3& p) { return p * -1.0f; });
-    struct Place { float az, d, y, R, depth, tall; int towers; };
-    const Place all[] = { { 0.93f, 620, -46, 135, 80, 205, 46 }, { 1.42f, 900, -30, 150, 90, 215, 44 }, { 0.70f, 1700, -20, 170, 100, 250, 36 }, { 1.95f, 760, -40, 120, 80, 165, 34 }, { 1.17f, 2300, 40, 200, 130, 260, 30 }, { 2.45f, 1500, -10, 170, 110, 220, 30 },
-                          { -0.98f, 700, -44, 140, 80, 210, 46 }, { -1.50f, 1050, -30, 160, 90, 220, 40 }, { -0.74f, 1900, 0, 160, 100, 240, 30 }, { -2.00f, 860, -36, 130, 80, 180, 34 }, { -1.22f, 2600, 40, 190, 120, 250, 26 } };
-    uint32_t id = 61;
-    for (const Place& p : all)
-    {
-        const V3 c = Afar(p.az, p.d, p.y);
-        Island(b, c, p.R, p.depth, p.tall, p.towers, false, id, true);
-        const V3 to = Norm(V3(-c.x, 0, -c.z)), across(to.z, 0, -to.x);
-        b.mat = Falls;
-        for (int k = 0; k < (p.d < 1200 ? 4 : 2); k++)
-        {
-            const float mid = p.R * (-0.42f + 0.27f * (float)k + 0.08f * Hash01(id, k, 9)), w = p.R * (0.035f + 0.05f * Hash01(id, k, 8)), edge = std::sqrt(Max(p.R * p.R * 0.86f - mid * mid, 1.0f));
-            b.NewPiece();
-            b.Surface(8, 14, [&](float u, float v) { const float s = (2 * u - 1) * w * (1 + 0.3f * v); return c + to * (edge + 0.10f * p.R * std::sqrt(v)) + across * (mid + s) + V3(0, 2.0f - (p.depth + 70.0f) * (0.25f * v + 0.75f * v * v), 0); }, [&](float u, float v) { return P2{ (2 * u - 1) * w, v * 160.0f }; }, [&](const V3&) { return to; });
-        }
-        id += 7;
-    }
 }
 
 inline void BuildHeaven(Builder& b, const Hall& h)

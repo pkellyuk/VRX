@@ -72,15 +72,21 @@ inline void (*&ThreadStart())() { static void (*start)() = nullptr; return start
 
 // How much of the hall being built is done, 0 to 1, for the panel that asks to wait. A guess
 // from how long each part usually takes.
+// How many threads ParallelFor takes (0: most of them). Set by the thread that builds; a hall
+// built ahead of need takes a couple, and keeps off the panel (Tell).
+inline int& Workers() { static thread_local int n = 0; return n; }
+
 inline std::atomic<float>& Progress() { static std::atomic<float> done{ 0.0f }; return done; }
-inline void Report(float from, float to, int i, int n) { if ((i & 1023) == 0) Progress() = from + (to - from) * (float)i / (float)n; }
+inline std::atomic<bool>& Quiet() { static std::atomic<bool> quiet{ false }; return quiet; }
+inline void Tell(float done) { if (!Quiet()) Progress() = done; }
+inline void Report(float from, float to, int i, int n) { if ((i & 1023) == 0) Tell(from + (to - from) * (float)i / (float)n); }
 
 template <typename Body>
 inline void ParallelFor(int count, int chunk, Body body, const std::atomic<bool>* cancel = nullptr)
 {
     std::atomic<int> next{ 0 };
     // Some cores are left for the game and the frame loop, which run while a hall is built.
-    const int threads = std::max(1, (int)std::thread::hardware_concurrency() * 3 / 4);
+    const int threads = Workers() > 0 ? Workers() : std::max(1, (int)std::thread::hardware_concurrency() * 3 / 4);
     std::vector<std::thread> pool;
     for (int t = 0; t < threads; t++)
         pool.emplace_back([&]()
@@ -115,7 +121,16 @@ enum Material : uint8_t
     // The moonbase's (room_moon.h), the dungeon's (room_dungeon.h).
     Suit = 77, Visor = 78, Decal = 79, Grate = 80, Moonscape = 81, Monitor = 82, Copper = 83, Case = 84, Piping = 85,
     Fur = 86, Lattice = 87, Shaft = 88,                         // Shaft: only light
-    MaterialCount = 89
+    // The neon cinema's (room_neon.h).
+    NeonRed = 89, NeonGreen = 90, Slat = 91, Bamboo = 92, BambooLeaf = 93, Paper = 94, Halo = 95,        // Halo: only light
+    // The xeno cinema's (room_xeno.h).
+    XenoWall = 96, XenoBone = 97, XenoHose = 98, XenoEmber = 99, XenoFlesh = 100, XenoVoid = 101, XenoGlass = 102, XenoWeb = 103,      // XenoGlass: only light
+    // The waifu cinema's (room_waifu.h).
+    SakuraPink = 104, SakuraViolet = 105, SakuraCove = 106, SakuraPetal = 107, SakuraPaper = 108, Shoji = 109, FigSkin = 110, FigHair = 111, FigCloth = 112, FigSash = 113,
+    NightPanel = 114, ScrollArt = 115, Lacquer = 116, PinkHide = 117, Emblem = 118, SakuraShelf = 119, ShowGlass = 120,      // ShowGlass: only light
+    // The salons' (room_salon.h): a paint of the room's own (its number is the seed), a picture (its layer is), and glass - only light.
+    Painted = 121, Art = 122, SalonGlass = 123,
+    MaterialCount = 124
 };
 // Mean albedos, for the bounce (the shader's textures average to about these).
 static const float kAlbedo[MaterialCount][3] = {
@@ -131,10 +146,15 @@ static const float kAlbedo[MaterialCount][3] = {
     { .26f, .145f, .072f }, { .50f, .34f, .13f }, { .66f, .47f, .19f }, { .66f, .56f, .45f }, { .17f, .13f, .14f }, { .50f, .36f, .24f }, { .55f, .43f, .31f }, { .23f, .09f, .065f }, { .6f, .4f, .2f }, { .6f, .45f, .28f }, { .30f, .125f, .065f }, { .20f, .09f, .36f },
     { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 },
     { .66f, .64f, .60f }, { .30f, .17f, .06f }, { .08f, .08f, .08f }, { .08f, .08f, .08f }, { 1, 1, 1 }, { .02f, .02f, .03f }, { .40f, .19f, .10f }, { .055f, .058f, .066f }, { .55f, .15f, .02f },
-    { .36f, .27f, .19f }, { .03f, .05f, .08f }, { 0, 0, 0 } };
+    { .36f, .27f, .19f }, { .03f, .05f, .08f }, { 0, 0, 0 },
+    { .10f, .02f, .02f }, { .02f, .10f, .04f }, { .040f, .030f, .028f }, { .18f, .26f, .06f }, { .11f, .16f, .03f }, { .40f, .32f, .22f }, { 0, 0, 0 },
+    { .060f, .048f, .038f }, { .19f, .145f, .10f }, { .060f, .048f, .038f }, { .30f, .20f, .10f }, { .42f, .24f, .16f }, { .05f, .05f, .05f }, { 0, 0, 0 }, { .055f, .046f, .040f },
+    { .10f, .02f, .05f }, { .05f, .02f, .10f }, { .10f, .04f, .03f }, { .80f, .36f, .48f }, { .45f, .38f, .30f }, { .40f, .30f, .38f }, { .72f, .50f, .42f }, { .30f, .26f, .30f }, { .30f, .12f, .20f }, { .22f, .09f, .10f },
+    { .016f, .012f, .030f }, { .40f, .22f, .24f }, { .05f, .02f, .03f }, { .50f, .10f, .24f }, { .62f, .16f, .30f }, { .10f, .07f, .09f }, { 0, 0, 0 },
+    { .10f, .08f, .07f }, { .30f, .24f, .18f }, { 0, 0, 0 } };
 // The same for Hell, whose hall gives some of the theatre's materials another look.
-enum Theme { ThemeLuxury = 0, ThemeHell = 1, ThemeNext = 2, ThemeHeaven = 3, ThemeBarn = 4, ThemeMoon = 5, ThemeDungeon = 6, Themes = 7 };
-inline int ThemeOf(int env) { return env == kRoomEnvHell ? ThemeHell : env == kRoomEnvFuture ? ThemeNext : env == kRoomEnvHeaven ? ThemeHeaven : env == kRoomEnvOpenAir ? ThemeBarn : env == kRoomEnvMoon ? ThemeMoon : env == kRoomEnvDungeon ? ThemeDungeon : ThemeLuxury; }
+enum Theme { ThemeLuxury = 0, ThemeHell = 1, ThemeNext = 2, ThemeHeaven = 3, ThemeBarn = 4, ThemeMoon = 5, ThemeDungeon = 6, ThemeNeon = 7, ThemeXeno = 8, ThemeWaifu = 9, ThemeDeco = 10, ThemeGothic = 11, ThemeTemplar = 12, ThemePatriot = 13, ThemeLunar = 14, ThemeSamurai = 15, ThemeCrystal = 16, Themes = 17 };
+inline int ThemeOf(int env) { return env == kRoomEnvHell ? ThemeHell : env == kRoomEnvFuture ? ThemeNext : env == kRoomEnvHeaven ? ThemeHeaven : env == kRoomEnvOpenAir ? ThemeBarn : env == kRoomEnvMoon ? ThemeMoon : env == kRoomEnvDungeon ? ThemeDungeon : env == kRoomEnvCyberpunk ? ThemeNeon : env == kRoomEnvXeno ? ThemeXeno : env >= kRoomEnvWaifu && env <= kRoomEnvCrystal ? ThemeWaifu + (env - kRoomEnvWaifu) : ThemeLuxury; }
 inline bool Skylit(int theme) { return theme >= ThemeNext; }        // a sky outside, and lights of its own colours
 // What a hall has outside: the sky's colours by direction (its shader is given the same, AirHlsl), and its sun.
 struct Air
@@ -151,7 +171,7 @@ inline const Air& AirOf(int theme)
     static const Air air[Themes - ThemeNext] = {
         { { 0.036f, 0.042f, 0.190f }, { 0.300f, 0.165f, 0.430f }, 3.3f, { 1.0f, 0.36f, 0.11f }, 1.10f, 5.0f, { 0.23f, 0.17f, 0.36f }, 0.80f, 0.085f, { 1.0f, 0.42f, 0.17f }, 0.040f, 0.05f, 0.036f,
           { 1.0f, 0.60f, 0.28f }, { 0.08f, 0.52f, 1.0f }, { 0.044f, 0.286f, 0.55f }, 0.7f },
-        { { 0.045f, 0.165f, 0.640f }, { 0.500f, 0.570f, 0.920f }, 2.3f, { 1.0f, 0.70f, 0.42f }, 0.55f, 5.0f, { 0.74f, 0.66f, 0.82f }, 0.85f, 0.60f, { 1.0f, 0.80f, 0.55f }, 0.120f, 0.03f, 0.042f,
+        { { 0.045f, 0.165f, 0.640f }, { 0.500f, 0.570f, 0.920f }, 2.3f, { 1.0f, 0.70f, 0.42f }, 0.75f, 4.5f, { 0.74f, 0.66f, 0.82f }, 1.12f, 0.205f, { 1.0f, 0.80f, 0.55f }, 0.120f, 0.03f, 0.042f,
           { 1.0f, 0.74f, 0.42f }, { 1.0f, 0.74f, 0.42f }, { 0, 0, 0 }, 1.6f },
         { { 0.090f, 0.070f, 0.270f }, { 0.640f, 0.185f, 0.200f }, 3.0f, { 1.0f, 0.36f, 0.05f }, 1.60f, 7.0f, { 0.060f, 0.040f, 0.022f }, 1.02f, 0.062f, { 1.0f, 0.38f, 0.10f }, 0.110f, 0.04f, 0.034f,
           { 1.0f, 0.55f, 0.21f }, { 1.0f, 0.55f, 0.21f }, { 0, 0, 0 }, 0.25f },
@@ -159,7 +179,24 @@ inline const Air& AirOf(int theme)
         { { 0.0004f, 0.0005f, 0.0008f }, { 0.0006f, 0.0007f, 0.0010f }, 3.0f, { 1.0f, 0.60f, 0.25f }, 0.01f, 9.0f, { 0.24f, 0.235f, 0.225f }, 1.24f, 0.27f, { 1.0f, 0.93f, 0.84f }, 0.30f, 0.012f, 0.050f,
           { 1.0f, 0.68f, 0.40f }, { 0.36f, 0.76f, 1.0f }, { 0, 0, 0 }, 2.4f },
         { { 0.030f, 0.062f, 0.140f }, { 0.070f, 0.125f, 0.240f }, 2.0f, { 0.45f, 0.70f, 1.0f }, 0.8f, 6.0f, { 0.020f, 0.035f, 0.070f }, 1.15f, 0.62f, { 0.42f, 0.66f, 1.0f }, 0.075f, 0.03f, 0.10f,
-          { 1.0f, 0.50f, 0.17f }, { 1.0f, 0.50f, 0.17f }, { 0, 0, 0 }, 0.0f } };
+          { 1.0f, 0.50f, 0.17f }, { 1.0f, 0.50f, 0.17f }, { 0, 0, 0 }, 0.0f },
+        // The neon cinema: starlight on clouds, to the right.
+        { { 0.0012f, 0.0026f, 0.0090f }, { 0.0045f, 0.0110f, 0.0330f }, 2.6f, { 0.30f, 0.55f, 1.0f }, 0.10f, 26.0f, { 0.018f, 0.032f, 0.070f }, -1.02f, 0.36f, { 0.45f, 0.68f, 1.0f }, 0.030f, 0.03f, 0.055f,
+          { 1.0f, 0.56f, 0.22f }, { 0.035f, 1.0f, 0.20f }, { 0, 0, 0 }, 1.5f },
+        // The xeno cinema: no sky at all. Embers, and pale light from the roof.
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f,
+          { 1.0f, 0.60f, 0.26f }, { 0.90f, 0.94f, 1.0f }, { 0, 0, 0 }, 0.55f },
+        // The waifu cinema: no sky; lanterns, and pink light.
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f,
+          { 1.0f, 0.60f, 0.28f }, { 1.0f, 0.085f, 0.40f }, { 0, 0, 0 }, 2.2f },
+        // The salons: lamps, and lines under the steps of the colours their Looks give (room_salon.h).
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.62f, 0.29f }, { 1.0f, 0.62f, 0.29f }, { 0, 0, 0 }, 1.6f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.60f, 0.30f }, { 1.0f, 0.045f, 0.030f }, { 0, 0, 0 }, 1.4f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.52f, 0.19f }, { 1.0f, 0.52f, 0.19f }, { 0, 0, 0 }, 0.5f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.60f, 0.30f }, { 0.10f, 0.22f, 1.0f }, { 0, 0, 0 }, 1.6f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.62f, 0.28f }, { 1.0f, 0.11f, 0.045f }, { 0, 0, 0 }, 1.6f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 1.0f, 0.56f, 0.22f }, { 1.0f, 0.56f, 0.22f }, { 0, 0, 0 }, 1.6f },
+        { { 0, 0, 0 }, { 0, 0, 0 }, 2.0f, { 0, 0, 0 }, 0.0f, 6.0f, { 0, 0, 0 }, 1.0f, 0.5f, { 0, 0, 0 }, 0.0f, 0.03f, 0.0f, { 0.72f, 0.60f, 1.0f }, { 1.0f, 0.66f, 0.36f }, { 0, 0, 0 }, 1.6f } };
     return air[Skylit(theme) ? theme - ThemeNext : 0];
 }
 inline V3 SunOf(const Air& a) { return V3(-std::sin(a.az) * std::cos(a.el), std::sin(a.el), -std::cos(a.az) * std::cos(a.el)); }
@@ -170,8 +207,12 @@ inline V3 SkyOf(const Air& a, const V3& d)
     c += a.glow * (a.strong * g * std::pow(s, a.tight));
     return d.y < 0 ? Mix(c, a.below, Smooth(0.0f, 0.25f, -d.y)) : c;
 }
+inline bool Salon(int theme);
+inline V3 SalonAlbedo(int mat, int theme);
+inline V3 PaintAlbedo(int paint, int theme);
 inline V3 Albedo(int mat, int theme)
 {
+    if (Salon(theme)) return SalonAlbedo(mat, theme);
     const bool hell = theme == ThemeHell;
     if (theme == ThemeNext && mat == Carpet) return V3(.040f, .040f, .054f);
     if (theme == ThemeNext && mat == Leather) return V3(.055f, .052f, .080f);
@@ -186,6 +227,16 @@ inline V3 Albedo(int mat, int theme)
     if (theme == ThemeDungeon && mat == Carpet) return V3(.130f, .115f, .100f);
     if (theme == ThemeDungeon && mat == Stone) return V3(.215f, .185f, .155f);
     if (theme == ThemeDungeon && mat == Leather) return V3(.085f, .040f, .024f);
+    if (theme == ThemeXeno && (mat == Carpet || mat == Wood || mat == Brass)) return V3(.045f, .036f, .029f);
+    if (theme == ThemeXeno && mat == Leather) return V3(.050f, .034f, .026f);
+    if (theme == ThemeXeno && mat == Case) return V3(.040f, .033f, .028f);
+    if (theme == ThemeWaifu && mat == Carpet) return V3(.075f, .054f, .082f);
+    if (theme == ThemeWaifu && mat == Leather) return V3(.028f, .025f, .030f);
+    if (theme == ThemeWaifu && mat == Case) return V3(.015f, .013f, .017f);
+    if (theme == ThemeWaifu && (mat == Wood || mat == Brass)) return V3(.030f, .022f, .030f);
+    if (theme == ThemeNeon && (mat == Carpet || mat == Wood)) return V3(.034f, .025f, .022f);
+    if (theme == ThemeNeon && mat == Leather) return V3(.034f, .030f, .033f);
+    if (theme == ThemeNeon && mat == Case) return V3(.019f, .017f, .018f);
     if (theme == ThemeBarn && mat == Leather) return V3(.130f, .055f, .030f);
     if (hell && mat == Carpet) return V3(.085f, .055f, .043f);
     if (hell && mat == Leather) return V3(.22f, .020f, .018f);
@@ -200,6 +251,7 @@ struct Vertex
     uint8_t mat = 0, seed = 0;
     // The bake.
     V3 lamp, bounce;
+    V3 sky;                             // the part of `lamp` that comes from outside
     float left = 0, right = 0, open = 1;
 };
 
@@ -221,7 +273,7 @@ struct Lamp { V3 p; float power = 1; };
 enum SpotKind { SpotNothing = 0, SpotFall, SpotBooks, SpotBanner, SpotBrazier, SpotGargoyle };
 struct Spot { int kind; int side; V3 p; float height; };
 struct Flame { V3 p; float w, h; };
-struct Glow { V3 p, n; float area, spread; V3 light; };
+struct Glow { V3 p, n; float area, spread; V3 light; bool sky = false; };      // sky: light from outside
 struct CoveLight { V3 p; };
 
 struct Hall
@@ -275,6 +327,15 @@ inline void HeavenLayout(Hall& h);
 inline void BarnLayout(Hall& h);
 inline void MoonLayout(Hall& h);
 inline void DungeonLayout(Hall& h);
+inline void NeonLayout(Hall& h);
+inline std::vector<Glow> NeonGlows(const Hall& h);
+inline void XenoLayout(Hall& h);
+inline std::vector<Glow> XenoGlows(const Hall& h);
+inline void WaifuLayout(Hall& h);
+inline std::vector<Glow> WaifuGlows(const Hall& h);
+inline void SalonRoomLayout(Hall& h);
+inline std::vector<Glow> SalonGlows(const Hall& h);
+inline V3 SalonEdge(int theme);
 inline std::vector<Glow> MoonGlows(const Hall& h);
 inline std::vector<Glow> DungeonGlows(const Hall& h);
 inline std::vector<Glow> HeavenGlows(const Hall& h);
@@ -328,6 +389,10 @@ inline bool MakeHall(const Room& r, float W, float H, const Cylinder& cyl, Hall&
     if (h.theme == ThemeBarn) BarnLayout(h);
     if (h.theme == ThemeMoon) MoonLayout(h);
     if (h.theme == ThemeDungeon) DungeonLayout(h);
+    if (h.theme == ThemeNeon) NeonLayout(h);
+    if (h.theme == ThemeXeno) XenoLayout(h);
+    if (h.theme == ThemeWaifu) WaifuLayout(h);
+    if (Salon(h.theme)) SalonRoomLayout(h);
     out = h;
     return true;
 }
@@ -1229,6 +1294,10 @@ inline void BuildHeavenSeat(Builder& b, int col, const std::function<V3(const V3
 inline void BuildBarnSeat(Builder& b, int row, int col, const std::function<V3(const V3&)>& place, const std::function<V3(const V3&)>& back);
 inline void BuildMoonSeat(Builder& b, int row, int col, const std::function<V3(const V3&)>& place, const std::function<V3(const V3&)>& back);
 inline void BuildDungeonSeat(Builder& b, int row, int col, const std::function<V3(const V3&)>& place, const std::function<V3(const V3&)>& back);
+inline void BuildNeonSeat(Builder& b, int col, const std::function<V3(const V3&)>& place, const std::function<V3(const V3&)>& back);
+inline void BuildXenoSeat(Builder& b, int col, const std::function<V3(const V3&)>& place, const std::function<V3(const V3&)>& back);
+inline void BuildWaifuSeat(Builder& b, int col, const std::function<V3(const V3&)>& place, const std::function<V3(const V3&)>& back);
+inline void BuildSalonSeat(Builder& b, int theme, int row, int col, const std::function<V3(const V3&)>& place, const std::function<V3(const V3&)>& back);
 
 inline void BuildSeat(Builder& b, const Hall& h, int row, int col)
 {
@@ -1293,6 +1362,10 @@ inline void BuildSeat(Builder& b, const Hall& h, int row, int col)
     if (h.theme == ThemeBarn) BuildBarnSeat(b, row, col, place, back);
     if (h.theme == ThemeMoon) BuildMoonSeat(b, row, col, place, back);
     if (h.theme == ThemeDungeon) BuildDungeonSeat(b, row, col, place, back);
+    if (h.theme == ThemeNeon) BuildNeonSeat(b, col, place, back);
+    if (h.theme == ThemeXeno) BuildXenoSeat(b, col, place, back);
+    if (h.theme == ThemeWaifu) BuildWaifuSeat(b, col, place, back);
+    if (Salon(h.theme)) BuildSalonSeat(b, h.theme, row, col, place, back);
 }
 
 inline void BuildHell(Builder& b, const Hall& h);
@@ -1301,6 +1374,10 @@ inline void BuildHeaven(Builder& b, const Hall& h);
 inline void BuildBarn(Builder& b, const Hall& h);
 inline void BuildMoon(Builder& b, const Hall& h);
 inline void BuildDungeon(Builder& b, const Hall& h);
+inline void BuildNeon(Builder& b, const Hall& h);
+inline void BuildXeno(Builder& b, const Hall& h);
+inline void BuildWaifu(Builder& b, const Hall& h);
+inline void BuildSalon(Builder& b, const Hall& h);
 
 inline void BuildLamps(Builder& b, const Hall& h)
 {
@@ -1391,6 +1468,10 @@ inline bool BuildMesh(const Hall& h, Mesh& out)
     else if (h.theme == ThemeBarn) BuildBarn(b, h);
     else if (h.theme == ThemeMoon) BuildMoon(b, h);
     else if (h.theme == ThemeDungeon) BuildDungeon(b, h);
+    else if (h.theme == ThemeNeon) BuildNeon(b, h);
+    else if (h.theme == ThemeXeno) BuildXeno(b, h);
+    else if (h.theme == ThemeWaifu) BuildWaifu(b, h);
+    else if (Salon(h.theme)) BuildSalon(b, h);
     else { BuildVault(b, h); BuildSides(b, h); BuildProscenium(b, h); BuildFloor(b, h); }
     for (int r = 0; r < kRows; r++) for (int c = 0; c < kSeatsPerRow; c++) BuildSeat(b, h, r, c);
     if (h.theme == ThemeLuxury) BuildLamps(b, h);
@@ -1587,11 +1668,11 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
     const int n = (int)m.v.size();
     const float lift = 0.004f;
     const float lampArea = kPi * kLampRadius * kLampRadius;
-    struct Light { V3 lamp, bounce; };
-    const std::vector<Glow> glows = h.hell ? HellGlows(h) : (h.next ? NextGlows(h) : h.theme == ThemeHeaven ? HeavenGlows(h) : h.theme == ThemeBarn ? BarnGlows(h) : h.theme == ThemeMoon ? MoonGlows(h) : h.theme == ThemeDungeon ? DungeonGlows(h) : std::vector<Glow>());
+    struct Light { V3 lamp, bounce, sky; };
+    const std::vector<Glow> glows = h.hell ? HellGlows(h) : (h.next ? NextGlows(h) : h.theme == ThemeHeaven ? HeavenGlows(h) : h.theme == ThemeBarn ? BarnGlows(h) : h.theme == ThemeMoon ? MoonGlows(h) : h.theme == ThemeDungeon ? DungeonGlows(h) : h.theme == ThemeNeon ? NeonGlows(h) : h.theme == ThemeXeno ? XenoGlows(h) : h.theme == ThemeWaifu ? WaifuGlows(h) : Salon(h.theme) ? SalonGlows(h) : std::vector<Glow>());
     const Air& air = AirOf(h.theme);
     const bool lit = Skylit(h.theme);
-    const V3 sun = SunOf(air), hot = h.hell ? V3(1.0f, 0.11f, 0.012f) : V3(1.0f, 0.55f, 0.22f) * air.hot, inlaid = h.hell ? hot : air.inlay;
+    const V3 sun = SunOf(air), hot = h.hell ? V3(1.0f, 0.11f, 0.012f) : (h.theme == ThemeNeon || h.theme == ThemeWaifu ? air.second : Salon(h.theme) ? SalonEdge(h.theme) : V3(1.0f, 0.55f, 0.22f)) * air.hot, inlaid = h.hell ? hot : air.inlay;
     const float beside = h.hell ? 0.7f : 0.35f;
     const V3 lampTint = h.hell ? kFire : V3(1, 1, 1);
     // Vertices that take another's light.
@@ -1603,7 +1684,7 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
     {
         Report(0.10f, 0.30f, i, n);
         Vertex& x = m.v[i];
-        x.lamp = x.bounce = V3(); x.left = x.right = 0;
+        x.lamp = x.bounce = x.sky = V3(); x.left = x.right = 0;
         if (Outdoors(x.mat) || InLight(x.mat) || borrows[i]) return;
         const V3 o = x.p + x.n * lift;
         Bvh::Hit hit;
@@ -1638,13 +1719,14 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
             const float e = cs * cq * w.area / (d2 + w.area / kPi) / kPi;
             if (e * Max(w.light.x, w.light.z) < 1.5e-5f || (d > 0.10f && bvh.Trace(o, dir, d - 0.06f, hit, true))) continue;
             x.lamp += w.light * e;
+            if (w.sky) x.sky += w.light * e;
         }
         // The low sun through the glass, its edge softened by three rays.
         if (lit && Dot(x.n, sun) > 0)
             for (int s = 0; s < 3; s++)
             {
                 const V3 dir = Norm(sun + V3(Hash01((uint32_t)i, s, 31) - 0.5f, Hash01((uint32_t)i, s, 32) - 0.5f, Hash01((uint32_t)i, s, 33) - 0.5f) * air.soft);
-                if (!bvh.Trace(o, dir, 40.0f, hit, true)) x.lamp += air.light * (air.sun * Dot(x.n, sun) / 3.0f);
+                if (!bvh.Trace(o, dir, 40.0f, hit, true)) { const V3 c = air.light * (air.sun * Dot(x.n, sun) / 3.0f); x.lamp += c; x.sky += c; }
             }
         // The hot edge under every step: a long thin light just over what it shines on.
         for (int k = 0; h.theme && k < kRows; k++)
@@ -1700,10 +1782,12 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
     auto heaven = [&](int i) { const Vertex& x = m.v[i]; return SkyOf(air, Norm(x.p)) * (air.sky * (x.mat == Heaven ? 1.0f : 0.5f)); };
     // The bounces: every vertex gathers what the surfaces it sees send back, twice.
     std::vector<Light> total(n), gathered(n);
-    for (int i = 0; i < n; i++) { const float s = m.v[i].left + m.v[i].right; total[i] = { m.v[i].lamp + (Outdoors(m.v[i].mat) ? heaven(i) : V3()), V3(s, s, s) }; }
+    for (int i = 0; i < n; i++) { const float s = m.v[i].left + m.v[i].right; const V3 up = Outdoors(m.v[i].mat) ? heaven(i) : V3(); total[i] = { m.v[i].lamp + up, V3(s, s, s), m.v[i].sky + up }; }
     std::vector<Light> bounced(n);
     std::array<V3, MaterialCount> rho;
     for (int k = 0; k < MaterialCount; k++) rho[k] = Albedo(k, h.theme);
+    std::array<V3, 256> painted;
+    for (int k = 0; k < 256; k++) painted[(size_t)k] = Salon(h.theme) ? PaintAlbedo(k, h.theme) : V3();
     // The rays' first hits are kept, so the second bounce traces nothing.
     struct Seen { uint32_t tri; uint16_t u, v; };
     std::vector<Seen> seen((size_t)n * rays);
@@ -1738,7 +1822,7 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
     for (const auto& q : m.like)
     {
         Vertex& to = m.v[q[0]]; const Vertex& from = m.v[q[1]];
-        to.lamp = from.lamp; to.left = from.left; to.right = from.right; to.open = from.open; buried[q[0]] = buried[q[1]];
+        to.lamp = from.lamp; to.sky = from.sky; to.left = from.left; to.right = from.right; to.open = from.open; buried[q[0]] = buried[q[1]];
     }
     // A vertex inside another piece (the wall behind a raised panel, a tread under a riser) sees
     // only backs: its darkness would spread over the triangle's visible part. It takes the mean
@@ -1773,11 +1857,11 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
             q = e;
         }
     };
-    auto lightAdd = [](Light& a, const Light& b) { a.lamp += b.lamp; a.bounce += b.bounce; };
-    auto lightStore = [](Light& to, const Light& a, float w) { to = { a.lamp * w, a.bounce * w }; };
-    surface(m.v, [](Vertex& a, const Vertex& b) { a.lamp += b.lamp; a.left += b.left; a.right += b.right; a.open += b.open; },
-            [](Vertex& to, const Vertex& a, float w) { to.lamp = a.lamp * w; to.left = a.left * w; to.right = a.right * w; to.open = a.open * w; });
-    for (int i = 0; i < n; i++) { const float s = m.v[i].left + m.v[i].right; total[i] = { m.v[i].lamp + (Outdoors(m.v[i].mat) ? heaven(i) : V3()), V3(s, s, s) }; }
+    auto lightAdd = [](Light& a, const Light& b) { a.lamp += b.lamp; a.bounce += b.bounce; a.sky += b.sky; };
+    auto lightStore = [](Light& to, const Light& a, float w) { to = { a.lamp * w, a.bounce * w, a.sky * w }; };
+    surface(m.v, [](Vertex& a, const Vertex& b) { a.lamp += b.lamp; a.sky += b.sky; a.left += b.left; a.right += b.right; a.open += b.open; },
+            [](Vertex& to, const Vertex& a, float w) { to.lamp = a.lamp * w; to.sky = a.sky * w; to.left = a.left * w; to.right = a.right * w; to.open = a.open * w; });
+    for (int i = 0; i < n; i++) { const float s = m.v[i].left + m.v[i].right; const V3 up = Outdoors(m.v[i].mat) ? heaven(i) : V3(); total[i] = { m.v[i].lamp + up, V3(s, s, s), m.v[i].sky + up }; }
     for (int bounce = 0; bounce < 3; bounce++)
     {
         ParallelFor(n, 512, [&](int i)
@@ -1790,11 +1874,12 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
                 if (q.tri == 0xFFFFFFFFu) continue;
                 const uint32_t a = m.i[3 * q.tri], b = m.i[3 * q.tri + 1], c = m.i[3 * q.tri + 2];
                 const float qu = q.u * (1.0f / 65535.0f), qv = q.v * (1.0f / 65535.0f), w = 1.0f - qu - qv;
-                const V3& albedo = rho[m.v[a].mat];
+                const V3& albedo = m.v[a].mat == Painted ? painted[m.v[a].seed] : rho[m.v[a].mat];
                 g.lamp += (total[a].lamp * w + total[b].lamp * qu + total[c].lamp * qv) * albedo;
+                g.sky += (total[a].sky * w + total[b].sky * qu + total[c].sky * qv) * albedo;
                 g.bounce += (total[a].bounce * w + total[b].bounce * qu + total[c].bounce * qv) * albedo;
             }
-            gathered[i] = { g.lamp * (1.0f / (float)rays), g.bounce * (1.0f / (float)rays) };
+            gathered[i] = { g.lamp * (1.0f / (float)rays), g.bounce * (1.0f / (float)rays), g.sky * (1.0f / (float)rays) };
         }, cancel);
         if (cancel && cancel->load()) return false;
         for (const auto& q : m.like) gathered[q[0]] = gathered[q[1]];
@@ -1803,20 +1888,21 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
         {
             const float s = m.v[i].left + m.v[i].right;
             bounced[i] = gathered[i];
-            total[i] = { m.v[i].lamp + gathered[i].lamp + (Outdoors(m.v[i].mat) ? heaven(i) : V3()), V3(s, s, s) + gathered[i].bounce };
+            const V3 up = Outdoors(m.v[i].mat) ? heaven(i) : V3();
+            total[i] = { m.v[i].lamp + gathered[i].lamp + up, V3(s, s, s) + gathered[i].bounce, m.v[i].sky + gathered[i].sky + up };
         }
     }
     // The gathered light is smooth but its samples are not: average it with the neighbours
     // on the same surface a few times. The direct light's penumbras get one gentle pass.
     std::vector<float> weight(n);
     std::vector<Light> sum(n);
-    std::vector<V3> direct(n), directSum(n);
+    std::vector<V3> direct(n), directSum(n), beam(n), beamSum(n);
     std::vector<std::array<float, 3>> scr(n), scrSum(n);
-    for (int i = 0; i < n; i++) { direct[i] = m.v[i].lamp; scr[i] = { m.v[i].left, m.v[i].right, m.v[i].open }; }
+    for (int i = 0; i < n; i++) { direct[i] = m.v[i].lamp; beam[i] = m.v[i].sky; scr[i] = { m.v[i].left, m.v[i].right, m.v[i].open }; }
     for (int pass = 0; pass < 6; pass++)
     {
         std::fill(weight.begin(), weight.end(), 1.0f);
-        sum = bounced; directSum = direct; scrSum = scr;
+        sum = bounced; directSum = direct; beamSum = beam; scrSum = scr;
         for (size_t t = 0; t + 2 < m.i.size(); t += 3)
             for (int k = 0; k < 3; k++)
             {
@@ -1825,8 +1911,8 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
                 for (int e = 0; e < 2; e++)
                 {
                     const uint32_t p = e ? b : a, q = e ? a : b;
-                    sum[p].lamp += bounced[q].lamp * w; sum[p].bounce += bounced[q].bounce * w;
-                    directSum[p] += direct[q] * w;
+                    sum[p].lamp += bounced[q].lamp * w; sum[p].bounce += bounced[q].bounce * w; sum[p].sky += bounced[q].sky * w;
+                    directSum[p] += direct[q] * w; beamSum[p] += beam[q] * w;
                     for (int c = 0; c < 3; c++) scrSum[p][c] += scr[q][c] * w;
                     weight[p] += w;
                 }
@@ -1834,8 +1920,8 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
         for (int i = 0; i < n; i++)
         {
             const float w = 1.0f / weight[i];
-            bounced[i] = { sum[i].lamp * w, sum[i].bounce * w };
-            if (pass < 2) { direct[i] = directSum[i] * w; scr[i] = { scrSum[i][0] * w, scrSum[i][1] * w, scrSum[i][2] * w }; }
+            bounced[i] = { sum[i].lamp * w, sum[i].bounce * w, sum[i].sky * w };
+            if (pass < 2) { direct[i] = directSum[i] * w; beam[i] = beamSum[i] * w; scr[i] = { scrSum[i][0] * w, scrSum[i][1] * w, scrSum[i][2] * w }; }
         }
         if (cancel && cancel->load()) return false;
     }
@@ -1843,6 +1929,7 @@ inline bool BakeLight(const Hall& h, Mesh& m, const Bvh& bvh, int rays, const st
     {
         Vertex& x = m.v[i];
         x.lamp = direct[i] + bounced[i].lamp;
+        x.sky = beam[i] + bounced[i].sky;
         x.bounce = bounced[i].bounce;
         x.left = scr[i][0]; x.right = scr[i][1]; x.open = scr[i][2];
     }
@@ -1865,6 +1952,9 @@ static const float kHeavenTile[TexLayers] = { 2.60f, 1.90f, 0.55f, 0.36f, 1.0f }
 static const float kBarnTile[TexLayers] = { 1.35f, 0.62f, 3.60f, 0.36f, 1.0f }, kBarnRelief[TexLayers] = { 0.0060f, 0.0150f, 0.0016f, 0.00034f, 0.15f };
 static const float kMoonTile[TexLayers] = { 1.60f, 1.80f, 0.40f, 0.36f, 1.0f }, kMoonRelief[TexLayers] = { 0.0040f, 0.0085f, 0.0060f, 0.00034f, 0.0f };
 static const float kDungeonTile[TexLayers] = { 3.30f, 1.25f, 1.0f, 0.36f, 2.30f }, kDungeonRelief[TexLayers] = { 0.0480f, 0.0085f, 0.0010f, 0.00034f, 0.0120f };
+static const float kNeonTile[TexLayers] = { 1.60f, 1.80f, 0.40f, 0.36f, 1.0f }, kNeonRelief[TexLayers] = { 0.0050f, 0.0010f, 0.0060f, 0.00034f, 0.0f };
+static const float kXenoTile[TexLayers] = { 1.30f, 0.62f, 0.40f, 0.36f, 1.0f }, kXenoRelief[TexLayers] = { 0.0200f, 0.0030f, 0.0090f, 0.00040f, 0.0f };
+static const float kWaifuTile[TexLayers] = { 1.60f, 0.90f, 0.40f, 0.36f, 1.0f }, kWaifuRelief[TexLayers] = { 0.0050f, 0.0040f, 0.0060f, 0.00034f, 0.0f };
 static const int kTexSize = 1024;
 
 inline float TileNoise(float x, float y, int px, int py, uint32_t seed)
@@ -2019,6 +2109,7 @@ struct Textures
 {
     // Each layer's mips, largest first, tightly packed: colour (sRGB, gloss) and normal (x, y, height).
     std::vector<std::vector<uint8_t>> colour[TexLayers], normal[TexLayers];
+    std::vector<std::vector<uint8_t>> vista;        // the cloudscape of a hall that has one (room_vista.h), its mips
 };
 
 inline uint8_t ToByte(float v) { return (uint8_t)std::lround(Sat(v) * 255.0f); }
@@ -2044,7 +2135,18 @@ inline Texel DeckPlateTexel(float u, float v);
 inline Texel MeshTexel(float u, float v);
 inline Texel AshlarTexel(float u, float v);
 inline Texel RunnerTexel(float u, float v);
+inline Texel SlatTexel(float u, float v);
+inline Texel EbonyTexel(float u, float v);
+inline Texel SinewTexel(float u, float v);
+inline Texel OldBoneTexel(float u, float v);
+inline Texel GratingTexel(float u, float v);
+inline Texel PlushTexel(float u, float v);
+inline Texel ScrollTexel(float u, float v);
 
+inline bool HasVista(int theme);
+inline bool DrawVista(std::vector<std::vector<uint8_t>>& out, int theme, const std::atomic<bool>* cancel);
+
+inline void SalonTextures(int theme, Texel (*&carpet)(float, float), Texel (*&art)(float, float), const float*& tile, const float*& relief);
 inline bool DrawTextures(Textures& out, int theme, const std::atomic<bool>* cancel = nullptr)
 {
     typedef Texel (*Draw)(float, float);
@@ -2056,8 +2158,13 @@ inline bool DrawTextures(Textures& out, int theme, const std::atomic<bool>* canc
         { { MarbleTexel, PavingTexel, GiltTexel, LeatherTexel, CloudTexel }, kHeavenTile, kHeavenRelief },
         { { PlankTexel, HayTexel, RugTexel, LeatherTexel, CloudTexel }, kBarnTile, kBarnRelief },
         { { BulkheadTexel, DeckPlateTexel, MeshTexel, LeatherTexel, MeshTexel }, kMoonTile, kMoonRelief },
-        { { AshlarTexel, StoneTexel, RunnerTexel, LeatherTexel, FlagTexel }, kDungeonTile, kDungeonRelief } };
-    const Set& set = sets[theme];
+        { { AshlarTexel, StoneTexel, RunnerTexel, LeatherTexel, FlagTexel }, kDungeonTile, kDungeonRelief },
+        { { SlatTexel, EbonyTexel, MeshTexel, LeatherTexel, MeshTexel }, kNeonTile, kNeonRelief },
+        { { SinewTexel, OldBoneTexel, GratingTexel, LeatherTexel, GratingTexel }, kXenoTile, kXenoRelief },
+        { { SlatTexel, PlushTexel, MeshTexel, LeatherTexel, ScrollTexel }, kWaifuTile, kWaifuRelief } };
+    Set set = sets[Salon(theme) ? 0 : theme];
+    if (Salon(theme)) { set.draw[1] = AshlarTexel; SalonTextures(theme, set.draw[0], set.draw[4], set.tile, set.relief); set.draw[2] = MeshTexel; }
+    if (HasVista(theme) && !DrawVista(out.vista, theme, cancel)) return false;
     for (int layer = 0; layer < TexLayers; layer++)
     {
         int n = kTexSize;
@@ -2119,7 +2226,7 @@ struct GpuVertex
     float p[3];
     int16_t n[4];           // the normal, and how open it is
     float uv[2];
-    uint8_t mat[4];         // material, piece
+    uint8_t mat[4];         // material, piece, how much of its light is the sky's
     uint16_t lamp[4];       // half floats: the lamps' light, the screen's left half
     uint16_t bounce[4];     // the screen's bounce, its right half
 };
@@ -2147,7 +2254,9 @@ inline void Pack(const Mesh& m, std::vector<GpuVertex>& out)
         auto s16 = [](float a) { return (int16_t)std::lround(Min(Max(a, -1.0f), 1.0f) * 32767.0f); };
         g.n[0] = s16(v.n.x); g.n[1] = s16(v.n.y); g.n[2] = s16(v.n.z); g.n[3] = s16(v.open);
         g.uv[0] = v.u; g.uv[1] = v.v;
-        g.mat[0] = v.mat; g.mat[1] = v.seed; g.mat[2] = g.mat[3] = 0;
+        g.mat[0] = v.mat; g.mat[1] = v.seed; g.mat[3] = 0;
+        const float all = v.lamp.x + v.lamp.y + v.lamp.z;
+        g.mat[2] = all > 1e-9f ? (uint8_t)std::lround(255.0f * Sat((v.sky.x + v.sky.y + v.sky.z) / all)) : 0;
         g.lamp[0] = ToHalf(v.lamp.x); g.lamp[1] = ToHalf(v.lamp.y); g.lamp[2] = ToHalf(v.lamp.z); g.lamp[3] = ToHalf(v.left);
         g.bounce[0] = ToHalf(v.bounce.x); g.bounce[1] = ToHalf(v.bounce.y); g.bounce[2] = ToHalf(v.bounce.z); g.bounce[3] = ToHalf(v.right);
     }
@@ -2160,3 +2269,14 @@ inline void Pack(const Mesh& m, std::vector<GpuVertex>& out)
 #include "room_barn.h"
 #include "room_moon.h"
 #include "room_dungeon.h"
+#include "room_neon.h"
+#include "room_xeno.h"
+#include "room_waifu.h"
+#include "room_salon.h"
+#include "room_deco.h"
+#include "room_vaulted.h"
+#include "room_patriot.h"
+#include "room_orient.h"
+#include "room_crystal.h"
+#include "room_salons.h"
+#include "room_vista.h"

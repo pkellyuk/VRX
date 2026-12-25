@@ -19,6 +19,10 @@
 #include "room_barn_shader.h"
 #include "room_moon_shader.h"
 #include "room_dungeon_shader.h"
+#include "room_neon_shader.h"
+#include "room_xeno_shader.h"
+#include "room_waifu_shader.h"
+#include "room_salon_shader.h"
 #include <d3d12.h>
 #include <condition_variable>
 #include <memory>
@@ -83,10 +87,16 @@ Texture2DArray<float4> colourMap : register(t0);
 Texture2DArray<float4> normalMap : register(t1);
 Texture2D<float4> patches : register(t2);
 Texture2D<float4> glow : register(t3);
+Texture2D<float4> vista : register(t4);     // the cloudscape outside (room_vista.h); nothing in the other halls
 SamplerState wrap : register(s0);
 SamplerState edge : register(s1);
 static const float PI = 3.14159265;
 static const float LAMP_R = 0.155, LAMP_AREA = 0.0754768;
+
+// The lamps: their level (Room light) in their colour (Light colour; 1 at the default). What
+// comes from outside - the sky, the sun, the moon - keeps the level the lamps have at 60%.
+#define LAMPS (lampColour.rgb / 175.0)
+#define DAY 0.36
 
 struct VIn { float3 p : POSITION; float4 n : NORMAL; float2 uv : TEXCOORD; uint4 mat : MATERIAL; float4 lamp : LAMP; float4 bounce : BOUNCE; };
 struct VOut
@@ -105,12 +115,10 @@ VOut main(VIn i)
 {
     VOut o;
     float4 p = float4(i.p, 1);
-    // The Future Room's ships drift where they hang.
-    if (i.mat.x == 47 && i.mat.y > 0) { float2 aside = normalize(float2(p.z, -p.x)); p.xz += aside * 34 * sin(misc.x * 0.045 + i.mat.y); p.y += 2.5 * sin(misc.x * 0.21 + i.mat.y * 1.7); }
     o.pos = float4(dot(m0, p), dot(m1, p), dot(m2, p), dot(m3, p));
     o.p = p.xyz; o.n = i.n.xyz; o.uv = i.uv; o.mat = i.mat.xy;
     float3 left = patches.Load(int3(0, 4, 0)).rgb, right = patches.Load(int3(1, 4, 0)).rgb;
-    o.lamp = float4(i.lamp.rgb * lampColour.rgb, i.n.w);
+    o.lamp = float4(i.lamp.rgb * lerp(lampColour.rgb, DAY * 175.0, i.mat.z / 255.0), i.n.w);
     o.pic = i.lamp.w * left + i.bounce.w * right + i.bounce.rgb * 0.5 * (left + right);
     return o;
 }
@@ -377,6 +385,12 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
     L = max(L, 0);
 #if defined(DUNGEON)
     L = L * (L / (L + 0.052)) * 1.18;
+#elif defined(XENO)
+    L = L * (L / (L + 0.020)) * 1.15;
+#elif defined(SALON)
+    L = L * (L / (L + TOE)) * GAIN;
+#elif defined(NEON) || defined(WAIFU)
+    L = L * (L / (L + 0.016)) * 1.10;
 #elif defined(MOON)
     L = L * (L / (L + 0.034)) * 1.12;
 #elif defined(BARN)
@@ -385,7 +399,7 @@ float4 main(VOut i, float4 at : SV_Position) : SV_Target
 #endif
     L = L * room + emission;
     // The air holds a little of the light outside.
-    if (!OUTSIDE(mat)) L = lerp(L, AIR * power, 1 - exp(-dist * AIR_THICK));
+    if (!OUTSIDE(mat)) L = lerp(L, AIR * day, 1 - exp(-dist * AIR_THICK));
     L *= eye.w;
 #else
     L = (L * room + emission) * eye.w;
@@ -467,7 +481,7 @@ struct LuxuryConstants                                  // must match cbuffer V
 struct LuxuryScene
 {
     lux::Hall hall;
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertices, indices, colour, normal;
+    Microsoft::WRL::ComPtr<ID3D12Resource> vertices, indices, colour, normal, vista;      // (vista: null but in a hall that has one)
     UINT vertexCount = 0, indexCount = 0, lightCount = 0;       // the triangles that only add light follow the others
     double seconds = 0;
 };
@@ -494,7 +508,7 @@ typedef std::function<bool(const char* name, const std::string& text, Microsoft:
 typedef std::function<void(const std::string& line)> LuxuryLog;
 
 // The shaders by the name and target they compile under (the shader cache's pre-warm).
-struct LuxuryShader { const char* name; std::string text; const char* target; };
+struct LuxuryShader { std::string name; std::string text; const char* target; };
 // A hall's sky and lamps as the bake has them (room_luxury.h Air).
 inline std::string AirHlsl(int theme)
 {
@@ -514,15 +528,17 @@ inline std::string ThemedShader(const char* define, const char* functions, const
     // (Its functions come before the last #endif's branch closes: they sit between the two parts.)
     return std::string("#define ") + define + " 1\n" + kLuxuryHlsl + functions + whole.substr(0, from) + materials + whole.substr(to);
 }
+static const int kSalonShaders = 28;      // where the salons' pairs begin below
 inline std::vector<LuxuryShader> LuxuryShaders()
 {
     const std::string vs = "#define LUXURY_VS 1\n";
     const std::string nextSky = AirHlsl(lux::ThemeNext) + kNextAirHlsl + kSkyHlsl + kNextHlsl, heavenSky = AirHlsl(lux::ThemeHeaven) + kHeavenAirHlsl + kSkyHlsl + kHeavenHlsl,
                       barnSky = AirHlsl(lux::ThemeBarn) + kBarnAirHlsl + kSkyHlsl + kBarnHlsl, moonSky = AirHlsl(lux::ThemeMoon) + kMoonAirHlsl + kSkyHlsl + kMoonHlsl,
-                      dungeonSky = AirHlsl(lux::ThemeDungeon) + kDungeonAirHlsl + kSkyHlsl + kDungeonHlsl;
+                      dungeonSky = AirHlsl(lux::ThemeDungeon) + kDungeonAirHlsl + kSkyHlsl + kDungeonHlsl, neonSky = AirHlsl(lux::ThemeNeon) + kNeonAirHlsl + kSkyHlsl + kNeonHlsl, xenoSky = AirHlsl(lux::ThemeXeno) + kXenoAirHlsl + kSkyHlsl + kXenoHlsl,
+                      waifuSky = AirHlsl(lux::ThemeWaifu) + kWaifuAirHlsl + kSkyHlsl + kWaifuHlsl;
     // The dungeon's fires: golden, and behind the four constants a hall with a sky keeps (LuxuryRenderer).
     const std::string fires = "#define FIRST_FLAME 4\n#define GLOW_HUE float3(0.60, 0.25, 0.062)\n#define FLAME_HUE float3(0.92, 1.18, 1.25)\n";
-    return { { "luxury-patches.hlsl", kLuxuryPatchHlsl, "cs_5_0" }, { "luxury-vs.hlsl", vs + kLuxuryHlsl + kLuxuryMainHlsl, "vs_5_0" }, { "luxury-ps.hlsl", std::string(kLuxuryHlsl) + kLuxuryMainHlsl, "ps_5_0" },
+    std::vector<LuxuryShader> all = { { "luxury-patches.hlsl", kLuxuryPatchHlsl, "cs_5_0" }, { "luxury-vs.hlsl", vs + kLuxuryHlsl + kLuxuryMainHlsl, "vs_5_0" }, { "luxury-ps.hlsl", std::string(kLuxuryHlsl) + kLuxuryMainHlsl, "ps_5_0" },
              { "luxury-glare-vs.hlsl", vs + kLuxuryGlareHlsl, "vs_5_0" }, { "luxury-glare-ps.hlsl", kLuxuryGlareHlsl, "ps_5_0" },
              { "hell-ps.hlsl", ThemedShader("HELL", kHellHlsl, kHellMaterialsHlsl), "ps_5_0" }, { "hell-fire-vs.hlsl", vs + kHellFireHlsl, "vs_5_0" }, { "hell-fire-ps.hlsl", kHellFireHlsl, "ps_5_0" },
              { "luxury-resolve-vs.hlsl", vs + kLuxuryResolveHlsl, "vs_5_0" }, { "luxury-resolve-ps.hlsl", kLuxuryResolveHlsl, "ps_5_0" },
@@ -532,7 +548,18 @@ inline std::vector<LuxuryShader> LuxuryShaders()
              { "barn-ps.hlsl", ThemedShader("BARN 1\n#define SKYLIT", barnSky.c_str(), kBarnMaterialsHlsl), "ps_5_0" }, { "barn-light-ps.hlsl", std::string("#define BARN 1\n#define SKYLIT 1\n") + kLuxuryHlsl + barnSky + kBarnLightMain, "ps_5_0" },
              { "moon-ps.hlsl", ThemedShader("MOON 1\n#define SKYLIT", moonSky.c_str(), kMoonMaterialsHlsl), "ps_5_0" },
              { "dungeon-ps.hlsl", ThemedShader("DUNGEON 1\n#define SKYLIT", dungeonSky.c_str(), kDungeonMaterialsHlsl), "ps_5_0" }, { "dungeon-light-ps.hlsl", std::string("#define DUNGEON 1\n#define SKYLIT 1\n") + kLuxuryHlsl + dungeonSky + kDungeonLightMain, "ps_5_0" },
-             { "dungeon-fire-vs.hlsl", vs + fires + kHellFireHlsl, "vs_5_0" }, { "dungeon-fire-ps.hlsl", fires + kHellFireHlsl, "ps_5_0" } };
+             { "dungeon-fire-vs.hlsl", vs + fires + kHellFireHlsl, "vs_5_0" }, { "dungeon-fire-ps.hlsl", fires + kHellFireHlsl, "ps_5_0" },
+             { "neon-ps.hlsl", ThemedShader("NEON 1\n#define SKYLIT", neonSky.c_str(), kNeonMaterialsHlsl), "ps_5_0" }, { "neon-light-ps.hlsl", std::string("#define NEON 1\n#define SKYLIT 1\n") + kLuxuryHlsl + neonSky + kNeonLightMain, "ps_5_0" },
+             { "xeno-ps.hlsl", ThemedShader("XENO 1\n#define SKYLIT", xenoSky.c_str(), kXenoMaterialsHlsl), "ps_5_0" }, { "xeno-light-ps.hlsl", std::string("#define XENO 1\n#define SKYLIT 1\n") + kLuxuryHlsl + xenoSky + kXenoLightMain, "ps_5_0" },
+             { "waifu-ps.hlsl", ThemedShader("WAIFU 1\n#define SKYLIT", waifuSky.c_str(), kWaifuMaterialsHlsl), "ps_5_0" }, { "waifu-light-ps.hlsl", std::string("#define WAIFU 1\n#define SKYLIT 1\n") + kLuxuryHlsl + waifuSky + kWaifuLightMain, "ps_5_0" } };
+    // The salons: one text, a Look each.
+    for (int theme = lux::ThemeDeco; theme < lux::Themes; theme++)
+    {
+        const std::string sky = AirHlsl(theme) + kSalonAirHlsl + SalonLook(theme) + kSkyHlsl + kSalonHlsl, name = "salon-" + std::to_string(theme);
+        all.push_back({ name + "-ps.hlsl", ThemedShader("SALON 1\n#define SKYLIT", sky.c_str(), kSalonMaterialsHlsl), "ps_5_0" });
+        all.push_back({ name + "-light-ps.hlsl", std::string("#define SALON 1\n#define SKYLIT 1\n") + kLuxuryHlsl + sky + kSalonLightMain, "ps_5_0" });
+    }
+    return all;
 }
 
 // Eye e's room-to-clip rows as the eye pass casts its rays (StandsProjection), depth reversed.
@@ -606,10 +633,12 @@ public:
         keep_.push_back(up);
         return true;
     }
-    bool Texture(const std::vector<std::vector<uint8_t>>* layers, DXGI_FORMAT f, ComPtr<ID3D12Resource>& out)
+    bool Texture(const std::vector<std::vector<uint8_t>>* layers, DXGI_FORMAT f, ComPtr<ID3D12Resource>& out) { return Texture(layers, TexLayers, kTexSize, kTexSize, f, out); }
+    bool Picture(const std::vector<std::vector<uint8_t>>& levels, UINT w, UINT h, DXGI_FORMAT f, ComPtr<ID3D12Resource>& out) { return Texture(&levels, 1, w, h, f, out); }
+    bool Texture(const std::vector<std::vector<uint8_t>>* layers, UINT slices, UINT wide, UINT tall, DXGI_FORMAT f, ComPtr<ID3D12Resource>& out)
     {
-        const UINT mips = (UINT)layers[0].size(), count = mips * TexLayers;
-        const D3D12_RESOURCE_DESC desc = TextureDesc(kTexSize, kTexSize, f, TexLayers, (UINT16)mips, 1, D3D12_RESOURCE_FLAG_NONE);
+        const UINT mips = (UINT)layers[0].size(), count = mips * slices;
+        const D3D12_RESOURCE_DESC desc = TextureDesc(wide, tall, f, (UINT16)slices, (UINT16)mips, 1, D3D12_RESOURCE_FLAG_NONE);
         std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> foot(count);
         UINT64 total = 0;
         device_->GetCopyableFootprints(&desc, 0, count, 0, foot.data(), nullptr, nullptr, &total);
@@ -620,8 +649,8 @@ public:
         for (UINT s = 0; s < count; s++)
         {
             const std::vector<uint8_t>& src = layers[s / mips][s % mips];
-            const UINT n = foot[s].Footprint.Width;
-            for (UINT y = 0; y < n; y++) memcpy(at + foot[s].Offset + (size_t)y * foot[s].Footprint.RowPitch, src.data() + (size_t)y * n * 4, (size_t)n * 4);
+            const UINT n = foot[s].Footprint.Width, rows = foot[s].Footprint.Height;
+            for (UINT y = 0; y < rows; y++) memcpy(at + foot[s].Offset + (size_t)y * foot[s].Footprint.RowPitch, src.data() + (size_t)y * n * 4, (size_t)n * 4);
             D3D12_TEXTURE_COPY_LOCATION to{}, from{};
             to.pResource = out.Get(); to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX; to.SubresourceIndex = s;
             from.pResource = up.Get(); from.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT; from.PlacedFootprint = foot[s];
@@ -652,54 +681,80 @@ private:
 };
 } // namespace lux
 
-// Builds a scene, start to finish, on the calling thread. `shared` (may be null) is an earlier
-// scene whose textures are used again. `meshOut` and `bvhOut` (may be null) are the tests'.
-inline std::shared_ptr<LuxuryScene> BuildLuxuryScene(ID3D12Device* device, const lux::Hall& hall, int rays, const LuxuryScene* shared, const std::atomic<bool>* cancel,
-                                                     const LuxuryLog& log, lux::Mesh* meshOut = nullptr, lux::Bvh* bvhOut = nullptr)
+#include "room_luxury_cache.h"
+
+// Models and lights a hall, on the calling thread. `meshOut` and `bvhOut` (may be null) are the tests'.
+inline bool BakeLuxuryHall(const lux::Hall& hall, int rays, const std::atomic<bool>* cancel, const LuxuryLog& log, LuxuryRaw& raw, lux::Mesh* meshOut = nullptr, lux::Bvh* bvhOut = nullptr)
 {
     const auto t0 = std::chrono::steady_clock::now();
     auto since = [&t0]() { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
     auto stopped = [cancel]() { return cancel && cancel->load(); };
-    auto scene = std::make_shared<LuxuryScene>();
-    scene->hall = hall;
-    lux::Progress() = 0.02f;
+    raw.hall = hall;
+    lux::Tell(0.02f);
     lux::Mesh mesh;
-    if (!lux::BuildMesh(hall, mesh)) { log("BuildLuxuryScene: FAIL the mesh"); return nullptr; }
+    if (!lux::BuildMesh(hall, mesh)) { log("BakeLuxuryHall: FAIL the mesh"); return false; }
     const double meshed = since();
-    lux::Progress() = 0.05f;
+    lux::Tell(0.05f);
     lux::Bvh bvh;
-    bvh.Build(mesh);
+    if (!stopped()) bvh.Build(mesh);
     const double treed = since();
-    if (stopped() || !lux::BakeLight(hall, mesh, bvh, rays, cancel)) { log("BuildLuxuryScene: stopped - another hall is wanted"); return nullptr; }
-    const double baked = since();
-    lux::Progress() = 0.74f;
-    std::vector<lux::GpuVertex> packed;
-    lux::Pack(mesh, packed);
-    std::vector<uint32_t> order(mesh.i);
-    order.insert(order.end(), mesh.light.begin(), mesh.light.end());
-    lux::Uploader up;
-    if (!up.Init(device) || !up.Buffer(packed.data(), packed.size() * sizeof(lux::GpuVertex), scene->vertices) || !up.Buffer(order.data(), order.size() * 4, scene->indices))
-    { log("BuildLuxuryScene: FAIL the mesh's buffers"); return nullptr; }
-    if (shared && shared->colour && shared->normal && shared->hall.theme == hall.theme) { scene->colour = shared->colour; scene->normal = shared->normal; }
-    else
-    {
-        lux::Textures tex;
-        if (!lux::DrawTextures(tex, hall.theme, cancel)) { log("BuildLuxuryScene: stopped"); return nullptr; }
-        if (!up.Texture(tex.colour, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, scene->colour) || !up.Texture(tex.normal, DXGI_FORMAT_R8G8B8A8_UNORM, scene->normal))
-        { log("BuildLuxuryScene: FAIL the textures"); return nullptr; }
-    }
-    lux::Progress() = 0.97f;
-    if (!up.Finish()) { log("BuildLuxuryScene: FAIL the upload"); return nullptr; }
-    scene->vertexCount = (UINT)packed.size();
-    scene->indexCount = (UINT)mesh.i.size();
-    scene->lightCount = (UINT)mesh.light.size();
-    scene->seconds = since();
+    if (stopped() || !lux::BakeLight(hall, mesh, bvh, rays, cancel)) { log("BakeLuxuryHall: stopped - another hall is wanted"); return false; }
+    lux::Tell(0.74f);
+    lux::Pack(mesh, raw.vertices);
+    raw.indices = mesh.i;
+    raw.indices.insert(raw.indices.end(), mesh.light.begin(), mesh.light.end());
+    raw.indexCount = (uint32_t)mesh.i.size(); raw.lightCount = (uint32_t)mesh.light.size();
     char line[256];
-    snprintf(line, sizeof(line), "BuildLuxuryScene: %zu triangles, %zu vertices, %zu globes in %.2f s (mesh %.2f, tree %.2f, light %.2f at %d rays, textures and upload %.2f)",
-             mesh.i.size() / 3, packed.size(), hall.lamps.size(), scene->seconds, meshed, treed - meshed, baked - treed, rays, scene->seconds - baked);
+    snprintf(line, sizeof(line), "BakeLuxuryHall: %zu triangles, %zu vertices, %zu globes in %.2f s (mesh %.2f, tree %.2f, light %.2f at %d rays)",
+             mesh.i.size() / 3, raw.vertices.size(), hall.lamps.size(), since(), meshed, treed - meshed, since() - treed, rays);
     log(line);
     if (meshOut) *meshOut = std::move(mesh);
     if (bvhOut) *bvhOut = std::move(bvh);
+    return true;
+}
+
+// Puts a hall in the GPU's memory. `shared` (may be null) is an earlier scene whose pictures are
+// used again; else they come from `cache` (may be null), or are drawn, and kept there.
+inline std::shared_ptr<LuxuryScene> UploadLuxuryHall(ID3D12Device* device, const LuxuryRaw& raw, const LuxuryScene* shared, LuxuryCache* cache, const std::atomic<bool>* cancel, const LuxuryLog& log)
+{
+    auto scene = std::make_shared<LuxuryScene>();
+    scene->hall = raw.hall;
+    const int theme = raw.hall.theme;
+    lux::Uploader up;
+    if (!up.Init(device) || !up.Buffer(raw.vertices.data(), raw.vertices.size() * sizeof(lux::GpuVertex), scene->vertices) || !up.Buffer(raw.indices.data(), raw.indices.size() * 4, scene->indices))
+    { log("UploadLuxuryHall: FAIL the mesh's buffers"); return nullptr; }
+    if (shared && shared->colour && shared->normal && shared->hall.theme == theme) { scene->colour = shared->colour; scene->normal = shared->normal; scene->vista = shared->vista; }
+    else
+    {
+        lux::Textures tex;
+        if (!cache || !cache->LoadTextures(theme, tex))
+        {
+            if (!lux::DrawTextures(tex, theme, cancel)) { log("UploadLuxuryHall: stopped"); return nullptr; }
+            if (cache && cache->On() && !cache->SaveTextures(theme, tex)) log("UploadLuxuryHall: the pictures could not be kept on disk");
+        }
+        if (!up.Texture(tex.colour, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, scene->colour) || !up.Texture(tex.normal, DXGI_FORMAT_R8G8B8A8_UNORM, scene->normal) ||
+            (!tex.vista.empty() && !up.Picture(tex.vista, lux::kVistaW, lux::kVistaH, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, scene->vista)))
+        { log("UploadLuxuryHall: FAIL the pictures"); return nullptr; }
+    }
+    lux::Tell(0.97f);
+    if (!up.Finish()) { log("UploadLuxuryHall: FAIL the upload"); return nullptr; }
+    scene->vertexCount = (UINT)raw.vertices.size(); scene->indexCount = raw.indexCount; scene->lightCount = raw.lightCount;
+    return scene;
+}
+
+// Both, start to finish.
+inline std::shared_ptr<LuxuryScene> BuildLuxuryScene(ID3D12Device* device, const lux::Hall& hall, int rays, const LuxuryScene* shared, const std::atomic<bool>* cancel,
+                                                     const LuxuryLog& log, lux::Mesh* meshOut = nullptr, lux::Bvh* bvhOut = nullptr)
+{
+    const auto t0 = std::chrono::steady_clock::now();
+    LuxuryRaw raw;
+    if (!BakeLuxuryHall(hall, rays, cancel, log, raw, meshOut, bvhOut)) return nullptr;
+    auto scene = UploadLuxuryHall(device, raw, shared, nullptr, cancel, log);
+    if (!scene) return nullptr;
+    scene->seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    char line[96];
+    snprintf(line, sizeof(line), "BuildLuxuryScene: ready in %.2f s", scene->seconds);
+    log(line);
     return scene;
 }
 
@@ -721,12 +776,15 @@ public:
         wanted_ = nullptr;
         ready_ = nullptr;
     }
+    // Where finished halls are kept, before the first Request (`version`: this engine's name).
+    void Keep(const std::filesystem::path& folder, const std::string& version) { folder_ = folder; version_ = version; }
     // `prepare` runs once, on the loader's thread, before its first hall (the shaders' compile).
-    void Request(ID3D12Device* device, const lux::Hall& hall, const LuxuryLog& log, const std::function<bool()>& prepare)
+    // `others` (the room's other seats) are built quietly onto the disk once `hall` is up.
+    void Request(ID3D12Device* device, const lux::Hall& hall, const LuxuryLog& log, const std::function<bool()>& prepare, const std::vector<lux::Hall>& others = {})
     {
         std::lock_guard<std::mutex> lock(mutex_);
         device_ = device; log_ = log; prepare_ = prepare; forget_ = false;
-        wanted_ = std::make_shared<lux::Hall>(hall);
+        wanted_ = std::make_shared<lux::Hall>(hall); others_ = others;
         ready_ = nullptr; cancel_ = true; failed_ = false; lux::Progress() = 0.0f;
         if (!thread_.joinable()) thread_ = std::thread([this]() { Run(); });
         wake_.notify_all();
@@ -736,7 +794,7 @@ public:
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!thread_.joinable()) return;
-        wanted_ = nullptr; ready_ = nullptr; cancel_ = true; forget_ = true;
+        wanted_ = nullptr; ready_ = nullptr; cancel_ = true; forget_ = true; others_.clear();
         wake_.notify_all();
     }
     // The finished hall, once.
@@ -754,6 +812,8 @@ private:
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
         lux::ThreadStart() = []() { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL); };
         std::shared_ptr<LuxuryScene> last;
+        LuxuryCache cache;
+        cache.Open(folder_, version_);
         bool prepared = false;
         for (;;)
         {
@@ -763,13 +823,26 @@ private:
             std::function<bool()> prepare;
             {
                 std::unique_lock<std::mutex> lock(mutex_);
-                wake_.wait(lock, [this]() { return quit_ || wanted_ || forget_; });
+                auto called = [this]() { return quit_ || wanted_ || forget_; };
+                if (others_.empty() || !cache.On()) wake_.wait(lock, called);
+                else if (!wake_.wait_for(lock, std::chrono::seconds(5), called))
+                {
+                    // Nothing to do for a while: another seat, for when it is asked for.
+                    const lux::Hall next = others_.back();
+                    others_.pop_back();
+                    cancel_ = false; log = log_;
+                    lock.unlock();
+                    Ahead(cache, next, log);
+                    continue;
+                }
                 if (quit_) return;
                 if (forget_) { forget_ = false; last = nullptr; continue; }
                 prepare = prepare_;
                 hall = wanted_; wanted_ = nullptr; cancel_ = false; device = device_; log = log_;
             }
-            // A slider being dragged asks for many halls: wait until it rests.
+            // A slider being dragged asks for many halls: wait until it rests (a kept one is quick).
+            const auto t0 = std::chrono::steady_clock::now();
+            if (cache.Find(*hall).empty())
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (wake_.wait_for(lock, std::chrono::milliseconds(250), [this]() { return quit_ || wanted_ || forget_; })) continue;
@@ -782,14 +855,55 @@ private:
                 continue;
             }
             prepared = true;
-            try { scene = BuildLuxuryScene(device, *hall, 64, last.get(), &cancel_, log); }
+            LuxuryRaw raw;
+            bool kept = false;
+            try
+            {
+                kept = cache.Load(*hall, raw);
+                if (kept || BakeLuxuryHall(*hall, 64, &cancel_, log, raw)) scene = UploadLuxuryHall(device, raw, last.get(), &cache, &cancel_, log);
+                if (scene)
+                {
+                    scene->seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                    char line[96];
+                    snprintf(line, sizeof(line), "LuxuryLoader: the hall is ready in %.2f s (%s)", scene->seconds, kept ? "kept on disk" : "built");
+                    log(line);
+                }
+            }
             catch (const std::exception& e) { log(std::string("LuxuryLoader: FAIL ") + e.what()); }
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (scene) last = scene;
-            if (scene && !wanted_ && !quit_ && !forget_) ready_ = scene;
-            else if (!scene && !cancel_) failed_ = true;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (scene) last = scene;
+                if (scene && !wanted_ && !quit_ && !forget_) ready_ = scene;
+                else if (!scene && !cancel_) failed_ = true;
+            }
+            // (Once it shows: the viewer does not wait for the disk.)
+            if (scene && !kept && cache.On()) Store(cache, raw, log);
         }
     }
+    static void Store(LuxuryCache& cache, const LuxuryRaw& raw, const LuxuryLog& log)
+    {
+        bool ok = false;
+        try { ok = cache.Save(raw); } catch (const std::exception&) {}
+        if (!ok) log("LuxuryLoader: the hall could not be kept on disk");
+    }
+    // A hall built for later: two threads at the lowest priority, silently, stopped by any Request.
+    void Ahead(LuxuryCache& cache, const lux::Hall& hall, const LuxuryLog& log)
+    {
+        if (!cache.Find(hall).empty()) return;
+        log("LuxuryLoader: building another seat ahead");
+        const auto usual = lux::ThreadStart();
+        lux::ThreadStart() = []() { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST); };
+        lux::Workers() = 2; lux::Quiet() = true;
+        LuxuryRaw raw;
+        bool ok = false;
+        try { ok = BakeLuxuryHall(hall, 64, &cancel_, log, raw); }
+        catch (const std::exception& e) { log(std::string("LuxuryLoader: FAIL ") + e.what()); }
+        lux::ThreadStart() = usual; lux::Workers() = 0; lux::Quiet() = false;
+        if (ok) Store(cache, raw, log);
+    }
+    std::filesystem::path folder_;
+    std::string version_;
+    std::vector<lux::Hall> others_;
     std::mutex mutex_;
     std::condition_variable wake_;
     std::thread thread_;
@@ -843,7 +957,7 @@ public:
         for (const LuxuryShader& s : LuxuryShaders())
         {
             ComPtr<ID3DBlob> blob;
-            if (!compile(s.name, s.text, blob, s.target)) { log(std::string("LuxuryRenderer: FAIL ") + s.name); return false; }
+            if (!compile(s.name.c_str(), s.text, blob, s.target)) { log(std::string("LuxuryRenderer: FAIL ") + s.name); return false; }
             code.push_back(blob);
         }
         auto bytes = [&code](int k) { return D3D12_SHADER_BYTECODE{ code[k]->GetBufferPointer(), code[k]->GetBufferSize() }; };
@@ -860,7 +974,7 @@ public:
         if (FAILED(device->CreateComputePipelineState(&cp, IID_PPV_ARGS(&patchPso_)))) { log("LuxuryRenderer: FAIL the patches' pipeline"); return false; }
         // HALL: constants, four textures.
         D3D12_DESCRIPTOR_RANGE srv{};
-        srv.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV; srv.NumDescriptors = 4;
+        srv.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV; srv.NumDescriptors = 5;
         D3D12_ROOT_PARAMETER hp[2]{};
         hp[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
         hp[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; hp[1].DescriptorTable = { 1, &srv };
@@ -896,19 +1010,29 @@ public:
         g.PS = bytes(5);
         if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&hellPso_)))) { log("LuxuryRenderer: FAIL Hell's pipeline"); return false; }
         // The halls with a sky: {its blob, the theme}.
-        for (const std::array<int, 2>& q : { std::array<int, 2>{ 10, lux::ThemeNext }, std::array<int, 2>{ 14, lux::ThemeHeaven }, std::array<int, 2>{ 15, lux::ThemeBarn }, std::array<int, 2>{ 17, lux::ThemeMoon }, std::array<int, 2>{ 18, lux::ThemeDungeon } })
+        for (const std::array<int, 2>& q : { std::array<int, 2>{ 10, lux::ThemeNext }, std::array<int, 2>{ 14, lux::ThemeHeaven }, std::array<int, 2>{ 15, lux::ThemeBarn }, std::array<int, 2>{ 17, lux::ThemeMoon }, std::array<int, 2>{ 18, lux::ThemeDungeon }, std::array<int, 2>{ 22, lux::ThemeNeon }, std::array<int, 2>{ 24, lux::ThemeXeno }, std::array<int, 2>{ 26, lux::ThemeWaifu } })
         {
             g.PS = bytes(q[0]);
             if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&skyPso_[q[1]])))) { log("LuxuryRenderer: FAIL a sky hall's pipeline"); return false; }
+        }
+        for (int theme = lux::ThemeDeco; theme < lux::Themes; theme++)
+        {
+            g.PS = bytes(kSalonShaders + 2 * (theme - lux::ThemeDeco));
+            if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&skyPso_[theme])))) { log("LuxuryRenderer: FAIL a salon's pipeline"); return false; }
         }
         g.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
         D3D12_RENDER_TARGET_BLEND_DESC& add = g.BlendState.RenderTarget[0];
         add.BlendEnable = TRUE; add.SrcBlend = add.DestBlend = D3D12_BLEND_ONE; add.BlendOp = D3D12_BLEND_OP_ADD;
         add.SrcBlendAlpha = D3D12_BLEND_ZERO; add.DestBlendAlpha = D3D12_BLEND_ONE; add.BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        for (const std::array<int, 2>& q : { std::array<int, 2>{ 11, lux::ThemeNext }, std::array<int, 2>{ 16, lux::ThemeBarn }, std::array<int, 2>{ 16, lux::ThemeMoon }, std::array<int, 2>{ 19, lux::ThemeDungeon } })
+        for (const std::array<int, 2>& q : { std::array<int, 2>{ 11, lux::ThemeNext }, std::array<int, 2>{ 16, lux::ThemeBarn }, std::array<int, 2>{ 16, lux::ThemeMoon }, std::array<int, 2>{ 19, lux::ThemeDungeon }, std::array<int, 2>{ 23, lux::ThemeNeon }, std::array<int, 2>{ 25, lux::ThemeXeno }, std::array<int, 2>{ 27, lux::ThemeWaifu } })
         {
             g.PS = bytes(q[0]);
             if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&lightPso_[q[1]])))) { log("LuxuryRenderer: FAIL the holograms' pipeline"); return false; }
+        }
+        for (int theme = lux::ThemeDeco; theme < lux::Themes; theme++)
+        {
+            g.PS = bytes(kSalonShaders + 2 * (theme - lux::ThemeDeco) + 1);
+            if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&lightPso_[theme])))) { log("LuxuryRenderer: FAIL a salon's pipeline"); return false; }
         }
         g.VS = bytes(3); g.PS = bytes(4); g.InputLayout = {};
         if (FAILED(device->CreateGraphicsPipelineState(&g, IID_PPV_ARGS(&glarePso_)))) { log("LuxuryRenderer: FAIL the glare's pipeline"); return false; }
@@ -1054,7 +1178,7 @@ public:
         Barrier(cl, f.emitterBuffer, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         if (f.glowTexture) Barrier(cl, f.glowTexture, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         // The slot's own views: the scene and the glow may have changed since its last frame.
-        const UINT table = HallTables + 4 * f.slot;
+        const UINT table = HallTables + 5 * f.slot;
         D3D12_SHADER_RESOURCE_VIEW_DESC sv{};
         sv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         sv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY; sv.Texture2DArray.MipLevels = UINT_MAX; sv.Texture2DArray.ArraySize = lux::TexLayers;
@@ -1064,6 +1188,7 @@ public:
         flat.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING; flat.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D; flat.Texture2D.MipLevels = 1;
         flat.Format = DXGI_FORMAT_R16G16B16A16_FLOAT; device_->CreateShaderResourceView(patches_.Get(), &flat, Cpu(table + 2));
         flat.Format = DXGI_FORMAT_R8G8B8A8_UNORM; device_->CreateShaderResourceView(f.glowTexture, &flat, Cpu(table + 3));
+        flat.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; flat.Texture2D.MipLevels = s.vista ? UINT_MAX : 1; device_->CreateShaderResourceView(s.vista.Get(), &flat, Cpu(table + 4));
 
         const D3D12_VIEWPORT viewport{ 0, 0, (float)f.w, (float)f.h, 0, 1 };
         const D3D12_RECT scissor{ 0, 0, f.w, f.h };
@@ -1119,6 +1244,30 @@ public:
                     const float mid = 0.5f * lux::MoonBand(q), moon[4][4] = { { ring.x, ring.y, ring.z, 0 }, { o.s1 + mid, o.y1 + mid, o.y0 - mid, q.floor + 0.10f }, { -w.s1, -w.s0, w.y0, w.y1 }, { q.bay, q.zB, 0, 0 } };
                     memcpy(c.flames, moon, sizeof(moon));
                 }
+                if (q.theme == lux::ThemeXeno)
+                {
+                    const lux::Eye a = lux::XenoEye(q);
+                    const float xeno[4][4] = { { a.a, a.b, a.c.y, a.c.z }, { q.bay, q.zB, q.t0 + (float)(lux::kRows - 1) * q.riser, 0 }, {}, {} };
+                    memcpy(c.flames, xeno, sizeof(xeno));
+                }
+                if (lux::Salon(q.theme))
+                {
+                    const lux::Mirrors a = lux::MirrorsOf(q);
+                    memcpy(c.flames, a.v, sizeof(a.v));
+                }
+                if (q.theme == lux::ThemeWaifu)
+                {
+                    const lux::Plot t = lux::WaifuTray(q), c2 = lux::FigureCase(q), n = lux::Niche(q); const std::vector<lux::Screened> s2 = lux::PaperScreens(q);
+                    const lux::Screened a = s2.empty() ? lux::Screened{ true, 0, 0, 0, 0 } : s2[0];
+                    const float waifu[4][4] = { { t.y1, q.cornice, t.z0, t.z1 }, { a.s0, a.s1, a.y0, a.y1 }, { n.z1 + 0.12f, q.zB - 0.12f, c2.z0, c2.z1 }, { c2.y0, q.zB, c2.y1, q.t0 + 2 * q.riser + 0.16f } };
+                    memcpy(c.flames, waifu, sizeof(waifu));
+                }
+                if (q.theme == lux::ThemeNeon)
+                {
+                    const lux::Oct a = lux::NeonTray(q, 0), w = lux::NeonWindow(q); const lux::SignAt g = lux::NeonSign(q);
+                    const float neon[4][4] = { { a.s1, q.cornice, a.y0, a.y1 }, { w.s0, w.s1, w.y0, w.y1 }, { w.c, 0, g.z0, g.z1 }, { g.y, q.zB, 0, 0 } };
+                    memcpy(c.flames, neon, sizeof(neon));
+                }
                 if (q.theme == lux::ThemeDungeon)
                 {
                     const lux::Hoop o = lux::Hoops(q)[0]; const lux::Lancet w = lux::WindowOf(q); const lux::V3 d = lux::Moonbeam();
@@ -1144,7 +1293,7 @@ public:
             cl->OMSetRenderTargets(1, &target, FALSE, &depth);
             cl->SetPipelineState(s.hall.hell ? hellPso_.Get() : (lux::Skylit(s.hall.theme) ? skyPso_[s.hall.theme].Get() : hallPso_.Get()));
             cl->DrawIndexedInstanced(s.indexCount, 1, 0, 0, 0);
-            if (f.level > 0)
+            if (f.level > 0 || lux::Skylit(s.hall.theme))
             {
                 if (s.lightCount && lightPso_[s.hall.theme]) { cl->SetPipelineState(lightPso_[s.hall.theme].Get()); cl->DrawIndexedInstanced(s.lightCount, 1, s.indexCount, 0, 0); }
                 cl->SetPipelineState(s.hall.hell ? firePso_.Get() : s.hall.theme == lux::ThemeDungeon ? dungeonFirePso_.Get() : (lux::Skylit(s.hall.theme) ? nextGlarePso_.Get() : glarePso_.Get()));
@@ -1180,7 +1329,7 @@ private:
     static_assert(sizeof(LuxuryConstants) <= kSlot, "a slot holds one eye's constants");
     static const D3D12_RESOURCE_STATES kCompute = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     static const D3D12_RESOURCE_STATES kRead = (D3D12_RESOURCE_STATES)(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    enum : UINT { PatchUav = 0, ResolveTable = 1, HallTables = 3, HeapSize = 3 + 4 * SLOTS_MAX };
+    enum : UINT { PatchUav = 0, ResolveTable = 1, HallTables = 3, HeapSize = 3 + 5 * SLOTS_MAX };
 
     bool RootSig(const D3D12_ROOT_PARAMETER* p, UINT n, const D3D12_STATIC_SAMPLER_DESC* s, UINT ns, D3D12_ROOT_SIGNATURE_FLAGS flags, Microsoft::WRL::ComPtr<ID3D12RootSignature>& out)
     {
