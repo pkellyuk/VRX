@@ -595,7 +595,8 @@ public sealed partial class ControllerMenu : IDisposable
                 copy = card; break;
             case Canvas: return null; // The desktop's mouse-drag preview is replaced by the screen sliders.
             case TextBlock text:
-                var label = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 19, Margin = new(0, 7, 0, 5) };
+                var label = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 19, VerticalAlignment = text.VerticalAlignment,
+                    Margin = new(DockPanel.GetDock(text) == Dock.Right ? 12 : 0, 7, 0, 5) };
                 Bind(label, TextBlock.TextProperty, text, nameof(text.Text)); copy = label; break;
             case Slider slider:
                 var track = new Slider { Minimum = slider.Minimum, Maximum = slider.Maximum, Height = 48,
@@ -1361,9 +1362,46 @@ public sealed partial class ControllerMenu : IDisposable
                     Tick();
                     if (pair.Track.Value != original) throw new Exception($"Desktop {name} failed to sync");
                 }
+                nextMenuRender = 0; Tick();
                 var depthImage = new PngBitmapEncoder(); depthImage.Frames.Add(BitmapFrame.Create(bitmap));
                 using var depthFile = File.Create(System.IO.Path.Combine(output, "controller-menu-depth.png"));
                 depthImage.Save(depthFile);
+
+                CheckBox DepthBox(string name) => targets.Keys.OfType<CheckBox>().Single(b =>
+                    BindingOperations.GetBinding(b, ToggleButton.IsCheckedProperty)?.Source is CheckBox check && check.Name == name);
+                void PressDepthControl(FrameworkElement element)
+                {
+                    var centre = element.TranslatePoint(new Point(element.ActualWidth / 2, element.ActualHeight / 2), surface);
+                    float u = (float)(centre.X / Width), v = (float)(centre.Y / Height);
+                    Pointer(1, u, v, 0); Pointer(2, u, v, 0);
+                    PanelFeedback.Cancel(element, () => nextMenuRender = 0);
+                    nextMenuRender = 0; Tick();
+                }
+                var split = sliders.Single(pair => pair.Source.Name == "ConvergenceSlider");
+                var manual = DepthBox("ManualConvergenceCheck");
+                var guide = DepthBox("ShowConvergenceCheck");
+                var guideSource = (CheckBox)BindingOperations.GetBinding(guide, ToggleButton.IsCheckedProperty)!.Source;
+                double autoValue = split.Source.Value;
+                if (split.Track.IsEnabled || manual.IsChecked != false || guide.IsChecked != false)
+                    throw new Exception("The VR depth page should start on Auto with no guide");
+                scroll.ScrollToVerticalOffset(manual.TranslatePoint(new Point(), scroll).Y - 35);
+                nextMenuRender = 0; Tick();
+                PressDepthControl(manual);
+                if (!split.Track.IsEnabled || split.Track.Value != autoValue)
+                    throw new Exception("Controller manual convergence must start from Auto");
+                PressDepthControl(split.Track);
+                PressDepthControl(guide);
+                if (split.Source.Value != 50 || master.Value != strength || guideSource.IsChecked != true)
+                    throw new Exception("Controller convergence and guide must update the desktop independently");
+                var guideImage = new PngBitmapEncoder(); guideImage.Frames.Add(BitmapFrame.Create(bitmap));
+                using var guideFile = File.Create(System.IO.Path.Combine(output, "controller-menu-convergence.png"));
+                guideImage.Save(guideFile);
+                split.Source.Value = 42.5; guideSource.IsChecked = false; Tick();
+                if (split.Track.Value != 42.5 || guide.IsChecked != false)
+                    throw new Exception("Desktop convergence and guide failed to sync to VR");
+                PressDepthControl(manual);
+                if (split.Track.IsEnabled || split.Track.Value != autoValue)
+                    throw new Exception("Controller failed to return to Auto");
             }
             if (i == 1)
             {

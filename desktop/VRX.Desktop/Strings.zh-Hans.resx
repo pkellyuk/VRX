@@ -499,6 +499,16 @@
   </data>
   <data name="NearDepth" xml:space="preserve"><value>前景深度</value></data>
   <data name="FarDepth" xml:space="preserve"><value>背景深度</value></data>
+  <data name="ManualConvergence" xml:space="preserve"><value>手动调节会聚点</value></data>
+  <data name="ConvergenceAuto" xml:space="preserve"><value>自动 · {0:F1} %</value></data>
+  <data name="ConvergenceAllFar" xml:space="preserve"><value>自动 · 全部在后方</value></data>
+  <data name="ConvergencePercent" xml:space="preserve"><value>{0:F1} %</value></data>
+  <data name="FarDepthLimited" xml:space="preserve"><value>{0:F0} %（上限 {1:F1} %）</value></data>
+  <data name="ConvergenceTip" xml:space="preserve"><value>选择与屏幕平齐的深度值，范围从黑色（0%）到白色（100%）。数值越高，位于屏幕后方的画面越多。取消勾选后，会根据屏幕距离或座位自动调节。</value></data>
+  <data name="FarDepthTip" xml:space="preserve"><value>VRX 将背景的左右图像间距限制在瞳距以内。更改强度、距离或会聚点时会保留你选择的数值。</value></data>
+  <data name="ShowConvergence" xml:space="preserve"><value>显示会聚参考线</value></data>
+  <data name="ShowConvergenceHint" xml:space="preserve"><value>在 3D 模式下，琥珀色网格位于白色屏幕框前方，青色网格位于后方。调节会聚点，直到目标物体变为绿色。</value></data>
+  <data name="ConvergenceInactive" xml:space="preserve"><value>要查看参考线，请启用 3D 并关闭深度图预览。</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>3D 强度</value>
   </data>
@@ -563,7 +573,7 @@
     <value>显示深度图而非游戏</value>
   </data>
   <data name="ShowDepthMapTip" xml:space="preserve">
-    <value>将用于 3D 的深度显示为平面灰度图：白色为近，黑色为远。显示的是经过上述所有设置（包括边缘锐化）后的深度。立即生效。深度图不可用时显示黑色。取消勾选即可返回游戏。</value>
+    <value>显示应用会聚点和 3D 强度之前处理好的深度图。白色表示近，黑色表示远。没有深度数据时，画面为黑色。取消勾选即可返回游戏。</value>
   </data>
   <data name="Steady" xml:space="preserve">
     <value>稳定深度 — 运动向量</value>

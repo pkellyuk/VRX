@@ -158,6 +158,7 @@ using Microsoft::WRL::ComPtr;
 #include "capture_scaler.h"
 #include "xr_frame_guard.h"
 #include "screen_anchor.h"
+#include "screen_depth.h"
 #include "controller_menu.h"
 #include "snapshot_capture.h"
 #include "capture_window.h"
@@ -396,7 +397,31 @@ struct WarpConstants                    // must match cbuffer C in kWarpHlsl
     uint32_t showDepthMap;              // 0 the picture, 1 the depth, 2 no depth to show (black)
     float nearGain = 1, farGain = 1, depthPivot = 0;
     uint32_t bw, bh;                    // the background layer's size (backBuf, for fillMode 2); 0 = there is none
+    float guideScale = 0, guideNear = 0, guideFar = 0; // stereo guide, zero scale disables it
 };
+
+// Calibrate the texture warp before dispatch. All three uses of SplitDepth
+// (scatter, background fill and depth output) see the same split and far limit.
+static void SetScreenDepth(WarpConstants& c, float distance, bool seated, float strength,
+                           float focalPx, float ipd, const DesktopSettings& settings)
+{
+    const auto depth = MakeScreenDepth(distance, seated, settings.convergence, strength,
+        settings.farDepth / 100.0f, c.subpixel != 0, 0.5f * ipd * focalPx / distance);
+    c.nearGain = settings.nearDepth / 100.0f;
+    c.farGain = depth.farGain;
+    c.invZNear = depth.invZNear;
+    c.invZFar = depth.invZFar;
+    if (settings.showConvergence && c.doWarp && !c.showDepthMap)
+    {
+        // Convert each eye offset in metres to screen coordinates in the shader.
+        // Compress the near guide so it stays inside the picture
+        // even when a game has very strong pop-out. Never amplify the far side.
+        c.guideScale = 2 * focalPx / (distance * c.cw);
+        const float pop = std::max(0.0f, depth.invZNear) * distance * strength * c.nearGain;
+        c.guideNear = pop / (1 + pop);
+        c.guideFar = std::max(0.0f, -depth.invZFar) * distance * strength * c.farGain;
+    }
+}
 
 struct RefineConstants                  // must match cbuffer C in kRefineHlsl
 {
@@ -2141,6 +2166,7 @@ cbuffer C : register(b0)
     uint  showDepthMap; // 0 the picture, 1 the depth, 2 no depth to show (black)
     float nearGain, farGain, depthPivot;
     uint  BW; uint BH;  // the background layer's size; 0 = there is none
+    float guideScale, guideNear, guideFar;
 };
 
 float SplitDepth(float z)
@@ -2202,6 +2228,61 @@ float NearAt(int x, int y)
     return top + ty * (bot - top);
 }
 
+)HLSL" R"HLSL(
+// Draw the open box in the warped image, before any screen curvature. Use the
+// winning source depth at this destination, including filled disocclusions.
+float3 ConvergenceGuide(float3 rgb, float2 pixel, float eye, float n)
+{
+    // Mark a narrow band of the input map so the target remains unambiguous
+    // even if a gain is zero. Auto can put the entire map behind the screen.
+    float split = -invZFar / (invZNear - invZFar);
+    float band = 1.0 - smoothstep(0.004, 0.018, abs(n - split));
+    if (split >= 0 && split <= 1) rgb = lerp(rgb, float3(0.24, 1.0, 0.49), 0.58 * band);
+
+    float2 halfSize = float2(CW, CH) * 0.5;
+    float2 p = pixel / halfSize - 1.0;
+    // The white rim is stationary in both eyes. Solve for the rectangular
+    // cross-section through this pixel, allowing for the eye's horizontal
+    // shift as the walls extend forward (amber) and backward (cyan).
+    const float rim = 0.74;
+    float2 side = abs(p) - rim;
+    bool front = max(side.x, side.y) > 0;
+    float slope = front ? 0.24 : 0.34;
+    float extent = front ? guideNear : guideFar;
+    float shift = eye * guideScale / slope;
+    side.x /= 1.0 - sign(p.x) * shift;
+    float r = max(side.x, side.y);
+    // Inside the open end no wall can be visible. Stop before dividing by
+    // the size of a cross-section that tends to zero at the vanishing point.
+    if (r < -0.36) return rgb;
+    float2 wall = abs(float2(p.x + shift * r, p.y)) / (rim + r);
+    bool vertical = side.x > side.y;
+    float along = vertical ? wall.y : wall.x;
+    float acrossPx = vertical ? halfSize.x : halfSize.y;
+    float alongPx = vertical ? halfSize.y : halfSize.x;
+
+    // Bow the crossbars slightly, keeping the corners joined. Fade out
+    // tightly packed lines as a side collapses into the white rim.
+    float reach = extent * slope * (1.0 - 0.14 * extent * (1.0 - along * along));
+    float width = max(0.7, min(halfSize.x, halfSize.y) * 0.002);
+    float lengthPx = reach * acrossPx;
+    float spacing = max(1.0, lengthPx / 3.0);
+    float distancePx = abs(r) * acrossPx;
+    float bar = abs(frac(distancePx / spacing + 0.5) - 0.5) * spacing;
+    float divisions = vertical ? 2.0 : 4.0;
+    float rail = abs(frac(along * divisions + 0.5) - 0.5) * (rim + r) * alongPx / divisions;
+    float stroke = min(bar, rail);
+    float fade = smoothstep(2.0, 10.0, spacing) * (1.0 - smoothstep(lengthPx + width, lengthPx + width + 1, distancePx));
+    float3 ink = front ? float3(1.0, 0.67, 0.16) : float3(0.10, 0.83, 1.0);
+    rgb *= 1.0 - 0.46 * fade * (1.0 - smoothstep(width, width + 1.4, stroke));
+    rgb = lerp(rgb, ink, 0.86 * fade * (1.0 - smoothstep(width - 0.55, width + 0.55, stroke)));
+    float2 rimPx = abs(pixel - halfSize) - rim * halfSize;
+    float frame = abs(max(rimPx.x, rimPx.y));
+    rgb *= 1.0 - 0.62 * (1.0 - smoothstep(2 * width, 2 * width + 1.0, frame));
+    return lerp(rgb, float3(1, 1, 1), 1.0 - smoothstep(1.45 * width - 0.5, 1.45 * width + 0.5, frame));
+}
+
+)HLSL" R"HLSL(
 [numthreads(1, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
 {
@@ -2388,7 +2469,7 @@ void main(uint3 id : SV_DispatchThreadID)
             else
             {
                 c0 = scene.SampleLevel(samp, float2(((float)j0 + 0.5) / (float)CW, ((float)y + 0.5) / (float)CH), 0);
-)HLSL" R"HLSL(                c1 = scene.SampleLevel(samp, float2(((float)j1 + 0.5) / (float)CW, ((float)y + 0.5) / (float)CH), 0);
+                c1 = scene.SampleLevel(samp, float2(((float)j1 + 0.5) / (float)CW, ((float)y + 0.5) / (float)CH), 0);
             }
             float4 own = c0 + f * (c1 - c0);
             float4 layer = BackAt(p, (int)y);
@@ -2423,6 +2504,8 @@ void main(uint3 id : SV_DispatchThreadID)
         else col = scene.SampleLevel(samp, float2(((float)s + 0.5) / (float)CW, ((float)y + 0.5) / (float)CH), 0);
         col.a = 1.0;
 
+        [branch] if (guideScale > 0)
+            col.rgb = ConvergenceGuide(col.rgb, float2(x, y) + 0.5, eye, asfloat(scratch[N + base + x]));
         if (indicator != 0 && y >= CH / 49 && y < CH / 12 && x >= iw / 2 - iw / 17 && x < iw / 2 + iw / 17)
             col = (indicator == 1) ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1);
         outColor[uint3(x, y, e)] = col;
@@ -8227,6 +8310,32 @@ static bool SelfTestRefine(App& app, const std::vector<unsigned char>& scene, co
     return ok;
 }
 
+static bool WritePpmRgba(const char* path, const unsigned char* rgba, int w, int h, UINT rowPitch);
+
+// At 50% the synthetic scene's gold panel is on the screen. Check the
+// highlight, open centre and the order of the three colours in both eyes.
+static bool CheckConvergenceGuide(const unsigned char* rgba, UINT pitch)
+{
+    const auto pixel = [&](int x, int y) { return rgba + y * pitch + x * 4; };
+    const auto* subject = pixel(W / 3, H / 2);
+    const auto* background = pixel(W * 3 / 5, H / 2);
+    if (subject[1] < 200 || subject[0] > 140 || background[1] > 60) return false;
+    for (int y = H / 2 - 4; y <= H / 2 + 4; ++y)
+        for (int x = W / 2 - 12; x <= W / 2 + 12; ++x)
+            if (memcmp(subject, pixel(x, y), 3) != 0) return false;
+    const int rim = (int)(0.87f * W);
+    const auto* white = pixel(rim, H / 3);
+    if (white[0] < 240 || white[1] < 240 || white[2] < 240) return false;
+    bool cyan = false, amber = false;
+    for (int x = W / 2; x < W; ++x)
+    {
+        const auto* line = pixel(x, H / 3);
+        if (x < rim && line[2] > 150 && line[1] > 120 && line[0] < 80) cyan = true;
+        if (x > rim && line[0] > 150 && line[1] > 90 && line[2] < 80) amber = true;
+    }
+    return cyan && amber;
+}
+
 // GPU warp vs the CPU reference at WxH, pixel for pixel.
 static bool SelfTestWarp(App& app, const char* name, const std::vector<unsigned char>& scene,
                          const std::vector<float>& near01, const WarpConstants& c, const std::vector<uint32_t>* back = nullptr)
@@ -8286,8 +8395,18 @@ static bool SelfTestWarp(App& app, const char* name, const std::vector<unsigned 
     const float eyes[VIEWS] = { c.eye0, c.eye1 };
     size_t badColor = 0, badDepth = 0;
     int worstColor = 0;
+    bool guideOk = true;
     for (UINT e = 0; e < VIEWS; e++)
     {
+        if (c.guideScale > 0)
+        {
+            const auto* pixels = cp + cfp[e].Offset;
+            const UINT pitch = cfp[e].Footprint.RowPitch;
+            guideOk = CheckConvergenceGuide(pixels, pitch) && guideOk;
+            if (app.opt.doDump)
+                WritePpmRgba(e ? "convergence-right.ppm" : "convergence-left.ppm", pixels, W, H, pitch);
+            continue;
+        }
         WarpEyeFill(scene, near01, eyes[e], c.scaleFocal, 1.0f, c.invZNear, c.invZFar, c.nearZ, c.farZ, c.doWarp != 0, (int)c.fillMode,
                     refColor.data(), refDepth.data(), c.subpixel != 0, c.edgeFade, back && c.bw ? back->data() : nullptr, c.nearGain, c.farGain, c.depthPivot);
         if (c.showDepthMap)
@@ -8330,6 +8449,11 @@ static bool SelfTestWarp(App& app, const char* name, const std::vector<unsigned 
     }
     crb->Unmap(0, nullptr);
     drb->Unmap(0, nullptr);
+    if (c.guideScale > 0)
+    {
+        Log("SelfTestWarp[%s]: exit %s - guide in both eyes", name, guideOk ? "PASS" : "FAIL");
+        return guideOk;
+    }
 
     const size_t total = (size_t)W * H * VIEWS;
     const size_t tolerance = total / 2000;          // 0.05 % - rounding ties only
@@ -9784,6 +9908,11 @@ static bool SelfTest(App& app)
             split.nearGain = 0; split.farGain = 1.5f;
             split.scaleFocal *= 0.75f;
             ok = SelfTestWarp(app, "split anchored", synth, ramp, split) && ok;
+            DesktopSettings manual;
+            manual.nearDepth = 75; manual.farDepth = 200; manual.convergence = 62.5f;
+            split.scaleFocal = 2 * m.scaleFocal;
+            SetScreenDepth(split, 3.0f, false, 2, m.scaleFocal, m.eye1 - m.eye0, manual);
+            ok = SelfTestWarp(app, "manual convergence, far limited", synth, ramp, split) && ok;
             split = m;
             split.depthPivot = 1.0f / ScreenAnchor::distance;
             split.nearGain = 1.5f; split.farGain = 0;
@@ -9823,10 +9952,29 @@ static bool SelfTest(App& app)
         ok = SelfTestWarp(app, "layer-fill-other-sampling", synth, truth, layered, &truthLayer) && ok;
         layered.edgeFade = EDGE_FADE * (float)W;
         ok = SelfTestWarp(app, "layer-fill-edge-fade", synth, truth, layered, &truthLayer) && ok;
+        if (app.opt.selfTestOnly)
+        {
+            WarpConstants cinema = layered;
+            cinema.writeDepth = 0;
+            DesktopSettings manual;
+            manual.farDepth = 200; manual.convergence = 55;
+            SetScreenDepth(cinema, 7.5f, true, 1, c.scaleFocal, c.eye1 - c.eye0, manual);
+            ok = SelfTestWarp(app, "cinema convergence, layer fill", synth, ramp, cinema, &rampLayer) && ok;
+        }
         layered.bw = layered.bh = 0;
         ok = SelfTestWarp(app, "layer-fill-no-layer", synth, truth, layered) && ok;
     }
 
+    if (app.opt.selfTestOnly)
+    {
+        WarpConstants guide = c;
+        guide.writeDepth = 0;
+        DesktopSettings settings;
+        settings.convergence = 50;
+        settings.showConvergence = 1;
+        SetScreenDepth(guide, 3.0f, false, 1, c.scaleFocal, c.eye1 - c.eye0, settings);
+        ok = guide.guideScale > 0 && SelfTestWarp(app, "convergence guide", synth, truth, guide) && ok;
+    }
     WarpConstants depthPreview = c;
     depthPreview.showDepthMap = 1;
     ok = SelfTestWarp(app, "depth map preview", synth, ramp, depthPreview) && ok;
@@ -10872,8 +11020,10 @@ static void RunFrameLoop(App& app)
                 if (next.menu != lastMenu) dashboardCloseRequested = true;
                 if (recenterKey != next.recenterKey) screen.keyWasDown = (GetAsyncKeyState(next.recenterKey) & 0x8000) != 0;
                 if (menuKey != next.menuKey) dashboardKeyWasDown = (GetAsyncKeyState(next.menuKey) & 0x8000) != 0;
-                if (next.nearDepth != desktop.nearDepth || next.farDepth != desktop.farDepth)
-                    Log("Desktop depth: near %d%% far %d%%", next.nearDepth, next.farDepth);
+                if (next.nearDepth != desktop.nearDepth || next.farDepth != desktop.farDepth ||
+                    next.convergence != desktop.convergence || next.showConvergence != desktop.showConvergence)
+                    Log("Desktop depth: near %d%% far %d%% convergence %.1f (-1 auto) guide %d",
+                        next.nearDepth, next.farDepth, next.convergence, next.showConvergence);
                 desktop = next; lastRecenter = next.recenter; lastMenu = next.menu;
                 recenterKey = next.recenterKey; menuKey = next.menuKey;
                 app.opt.warpScale = next.strength; app.opt.doWarp = next.stereo != 0;
@@ -11500,34 +11650,23 @@ static void RunFrameLoop(App& app)
                     c.doWarp = stereo ? 1u : 0u;
                     c.showDepthMap = processDepth && app.opt.showDepthMap ? (depthAvailable ? 1u : 2u) : 0u;
                     c.scaleFocal = app.opt.warpScale * focalPx;
-                    c.nearGain = desktop.nearDepth / 100.0f;
-                    c.farGain = desktop.farDepth / 100.0f;
-                    c.depthPivot = app.opt.headLocked ? 1.0f / ScreenAnchor::distance : 0.0f;
-                    c.invZNear = 1.0f / 1.2f;
-                    c.invZFar = 1.0f / 12.0f;
-                    if (!app.opt.headLocked)
+                    c.subpixel = app.opt.subpixel ? 1u : 0u;
+                    if (app.opt.headLocked)
                     {
-                        // The compositor already supplies the screen-plane
-                        // disparity. Warp only the depth relative to that plane.
-                        const float screenDistance = viewDistance;
-                        // In the theatre the scene's depth range follows the seat: 0.4 to 4 times
-                        // the screen's distance (1.2 to 12 m at the default 3 m), so the picture
-                        // keeps its depth round the screen and a farther seat sees less of it, as
-                        // in a cinema; elsewhere it stays 1.2 to 12 m.
-                        if (seated)
-                        {
-                            c.invZNear = 1.0f / (0.4f * screenDistance);
-                            c.invZFar = 1.0f / (4.0f * screenDistance);
-                        }
-                        c.invZNear -= 1.0f / screenDistance;
-                        c.invZFar -= 1.0f / screenDistance;
+                        // Projection diagnostic, incompatible with desktop controls.
+                        c.depthPivot = 1.0f / ScreenAnchor::distance;
+                        c.invZNear = 1.0f / 1.2f;
+                        c.invZFar = 1.0f / 12.0f;
+                    }
+                    else
+                    {
+                        SetScreenDepth(c, viewDistance, seated, app.opt.warpScale, focalPx, ipd, desktop);
                         // Zero shift is the screen plane here, so the picture's edges
                         // can be put on it (not head-locked, where zero is infinity).
                         c.edgeFade = app.opt.edgeFade * (float)target.cw;
                     }
                     c.eye0 = -0.5f * ipd; c.eye1 = 0.5f * ipd;
                     c.nearZ = DEPTH_NEAR_Z; c.farZ = DEPTH_FAR_Z;
-                    c.subpixel = app.opt.subpixel ? 1u : 0u;
                     c.rowSnap = app.edgeSnapOn.load() ? edges::ROW_SNAP : 0.0f;
                     c.indicator = (app.opt.abSeconds > 0.0) ? (depthOn ? 1u : 2u) : 0u;
                     c.depthLie = app.opt.depthLie ? 1u : 0u;
@@ -12074,21 +12213,21 @@ static bool DumpEyes(App& app, int fillMode, const char* tag, std::vector<unsign
     WarpConstants c{};
     c.cw = (uint32_t)t.cw; c.ch = (uint32_t)t.ch; c.dw = W; c.dh = H;
     c.doWarp = (app.opt.doWarp && !picture) ? 1u : 0u;
-    c.scaleFocal = app.opt.warpScale * (float)(t.cw * 0.5) / tanHalfX;
-    c.invZNear = 1.0f / 1.2f; c.invZFar = 1.0f / 12.0f;
-    if (!app.opt.headLocked)
+    const float focalPx = (float)(t.cw * 0.5) / tanHalfX;
+    c.scaleFocal = app.opt.warpScale * focalPx;
+    c.subpixel = app.opt.subpixel ? 1u : 0u;
+    c.eye0 = -0.0355f; c.eye1 = 0.0355f;
+    if (app.opt.headLocked)
     {
-        // As the frame loop does for the fixed screen (default 3 m): content behind
-        // the screen plane gets uncrossed disparity (outward in each eye).
-        const float screenDistance = 3.0f;
-        c.invZNear -= 1.0f / screenDistance;
-        c.invZFar -= 1.0f / screenDistance;
+        c.invZNear = 1.0f / 1.2f; c.invZFar = 1.0f / 12.0f;
+    }
+    else
+    {
+        SetScreenDepth(c, ScreenAnchor::distance, false, app.opt.warpScale, focalPx, c.eye1 - c.eye0, DesktopSettings{});
         c.edgeFade = app.opt.edgeFade * (float)t.cw;
     }
-    c.eye0 = -0.0355f; c.eye1 = 0.0355f;
     c.nearZ = DEPTH_NEAR_Z; c.farZ = DEPTH_FAR_Z;
     c.exactLoad = (app.srcW == t.cw && app.srcH == t.ch) ? 1u : 0u;
-    c.subpixel = app.opt.subpixel ? 1u : 0u;
     c.rowSnap = app.edgeSnapOn.load() ? edges::ROW_SNAP : 0.0f;
     c.fillMode = (uint32_t)fillMode;
     c.mirrorTol = MIRROR_TOL;

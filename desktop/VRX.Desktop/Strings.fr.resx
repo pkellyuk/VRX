@@ -499,6 +499,16 @@
   </data>
   <data name="NearDepth" xml:space="preserve"><value>Profondeur du premier plan</value></data>
   <data name="FarDepth" xml:space="preserve"><value>Profondeur de l’arrière-plan</value></data>
+  <data name="ManualConvergence" xml:space="preserve"><value>Convergence manuelle</value></data>
+  <data name="ConvergenceAuto" xml:space="preserve"><value>Auto · {0:F1} %</value></data>
+  <data name="ConvergenceAllFar" xml:space="preserve"><value>Auto · Tout au fond</value></data>
+  <data name="ConvergencePercent" xml:space="preserve"><value>{0:F1} %</value></data>
+  <data name="FarDepthLimited" xml:space="preserve"><value>{0:F0} % (max. {1:F1} %)</value></data>
+  <data name="ConvergenceTip" xml:space="preserve"><value>Choisissez la profondeur qui coïncide avec l’écran, du noir (0 %) au blanc (100 %). Plus la valeur est élevée, plus la scène passe derrière l’écran. Décochez pour adapter la convergence à la distance ou au siège.</value></data>
+  <data name="FarDepthTip" xml:space="preserve"><value>VRX limite l’écart entre les images du fond à la distance entre vos yeux. La valeur choisie reste enregistrée si vous modifiez l’intensité, la distance ou la convergence.</value></data>
+  <data name="ShowConvergence" xml:space="preserve"><value>Afficher la convergence</value></data>
+  <data name="ShowConvergenceHint" xml:space="preserve"><value>En 3D, l’orange se situe devant le cadre blanc de l’écran et le cyan derrière. Réglez la convergence jusqu’à ce que votre sujet devienne vert.</value></data>
+  <data name="ConvergenceInactive" xml:space="preserve"><value>Pour voir le guide, activez la 3D et désactivez l’aperçu de la carte de profondeur.</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>Intensité 3D</value>
   </data>
@@ -563,7 +573,7 @@
     <value>Afficher la carte de profondeur au lieu du jeu</value>
   </data>
   <data name="ShowDepthMapTip" xml:space="preserve">
-    <value>Affiche la profondeur utilisée pour la 3D comme une image plate en niveaux de gris : blanc = proche, noir = loin. C'est la profondeur après tous les réglages ci-dessus, affinage des bords compris. S'applique immédiatement. Une carte de profondeur indisponible s'affiche en noir. Décochez pour revenir au jeu.</value>
+    <value>Affiche la carte de profondeur traitée avant l’application de la convergence et de l’intensité 3D. Le blanc indique la proximité et le noir l’éloignement. Sans données de profondeur, l’image est noire. Décochez pour revenir au jeu.</value>
   </data>
   <data name="Steady" xml:space="preserve">
     <value>Profondeur stable — vecteurs de mouvement</value>

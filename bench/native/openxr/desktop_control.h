@@ -44,6 +44,8 @@ struct DesktopSettings
     int lifeLayers=-1, lifeReactivity=100, beamReactions=1, vrex=0;
     int lifeFlags=0, lifePreset=0, lifeSpecies=255, lifeCount=12, lifeGain=100, lifeDensity=40;
     int nearDepth = 100, farDepth = 100; // v22, percentages of stereo strength
+    float convergence = -1; // v23, -1 Auto or the depth map percentage at screen level
+    int showConvergence = 0;
     int seat = 1;           // v19: the theatre's seat, 0 front, 1 middle, 2 rear (room.h kRoomSeat*), live; v1-v18 the middle
 };
 
@@ -78,11 +80,14 @@ inline bool ParseDesktopSettings(const std::string& text, DesktopSettings& resul
     if(version>=21 && (s.lifeLayers<0 || s.lifeLayers>4095 || s.lifeReactivity<0 || s.lifeReactivity>300 || s.beamReactions<0 || s.beamReactions>1 || s.vrex<0 || s.vrex>1)) return false;
     if (version >= 22 && !(input >> s.nearDepth >> s.farDepth)) return false;
     if (s.nearDepth < 0 || s.nearDepth > 200 || s.farDepth < 0 || s.farDepth > 200) return false;
+    if (version >= 23 && (!(input >> s.convergence >> s.showConvergence) ||
+                          s.showConvergence < 0 || s.showConvergence > 1)) return false;
     s.version = version;
     if (input >> tail) return false;
     auto between = [](float v, float lo, float hi) { return std::isfinite(v) && v >= lo && v <= hi; };
+    if (s.convergence != -1 && !between(s.convergence, 0, 100)) return false;
     const int maxEnvironment = version >= 21 ? 22 : (version >= 19 ? 8 : 3);
-    if (magic != "VRX" || version < 1 || version > 22 || s.env < 0 || s.env > maxEnvironment || s.seat < 0 || s.seat > 2 || s.layer < 0 || s.layer > 1 || s.showDepthMap < 0 || s.showDepthMap > 1 || s.refine < 0 || s.refine > 1 || s.thin < 0 || s.thin > 1 || s.edge < 0 || s.edge > 15 || s.edgeSteps < 0 || s.edgeSteps > 1 || s.edgeStepMin < 5 || s.edgeStepMin > 60 || s.widen < 0 || s.widen > 300 || s.steady < 0 || s.steady > 1 || s.fuse < 0 || s.fuse > 1 || s.delayed < 0 || s.delayed > 1 ||
+    if (magic != "VRX" || version < 1 || version > 23 || s.env < 0 || s.env > maxEnvironment || s.seat < 0 || s.seat > 2 || s.layer < 0 || s.layer > 1 || s.showDepthMap < 0 || s.showDepthMap > 1 || s.refine < 0 || s.refine > 1 || s.thin < 0 || s.thin > 1 || s.edge < 0 || s.edge > 15 || s.edgeSteps < 0 || s.edgeSteps > 1 || s.edgeStepMin < 5 || s.edgeStepMin > 60 || s.widen < 0 || s.widen > 300 || s.steady < 0 || s.steady > 1 || s.fuse < 0 || s.fuse > 1 || s.delayed < 0 || s.delayed > 1 ||
         s.subpixel < 0 || s.subpixel > 1 || s.curve < 0 || s.curve > 100 || s.ambilight < 0 || s.ambilight > 1 ||
         s.ambiStrength < 0 || s.ambiStrength > 100 || s.worldColor < 0 || s.worldColor > 0xFFFFFF || s.room < 0 || s.room > 100 ||
         s.roomGlass < 0 || s.roomGlass > 100 || s.roomReflect < 0 || s.roomReflect > 100 || s.roomLight < 0 || s.roomLight > 100 ||

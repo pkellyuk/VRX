@@ -187,6 +187,16 @@
   <!-- 5 3D & depth -->
   <data name="NearDepth" xml:space="preserve"><value>Near depth</value></data>
   <data name="FarDepth" xml:space="preserve"><value>Far depth</value></data>
+  <data name="ManualConvergence" xml:space="preserve"><value>Manual convergence</value></data>
+  <data name="ConvergenceAuto" xml:space="preserve"><value>Auto · {0:F1} %</value></data>
+  <data name="ConvergenceAllFar" xml:space="preserve"><value>Auto · All far</value></data>
+  <data name="ConvergencePercent" xml:space="preserve"><value>{0:F1} %</value></data>
+  <data name="FarDepthLimited" xml:space="preserve"><value>{0:F0} % (max {1:F1} %)</value></data>
+  <data name="ConvergenceTip" xml:space="preserve"><value>Choose which depth sits on the screen, from black (0%) to white (100%). Higher values move more of the scene behind the screen. Leave unchecked for Auto, which follows the screen distance or seat.</value></data>
+  <data name="FarDepthTip" xml:space="preserve"><value>VRX limits background separation to the distance between your eyes. Your chosen value is kept as strength, distance or convergence changes.</value></data>
+  <data name="ShowConvergence" xml:space="preserve"><value>Show convergence</value></data>
+  <data name="ShowConvergenceHint" xml:space="preserve"><value>In 3D, amber is in front of the white screen frame and cyan is behind it. Adjust convergence until your subject turns green.</value></data>
+  <data name="ConvergenceInactive" xml:space="preserve"><value>To see the guide, enable 3D and turn off the depth map preview.</value></data>
   <data name="Strength3D" xml:space="preserve"><value>3D strength</value></data>
   <data name="EnableStereo" xml:space="preserve"><value>Enable stereo 3D</value></data>
   <data name="FastModel" xml:space="preserve"><value>Fast depth model — ZipDepth</value></data>
@@ -208,7 +218,7 @@
   <data name="BackLayer" xml:space="preserve"><value>Fill behind objects from a background layer</value></data>
   <data name="BackLayerTip" xml:space="preserve"><value>When a near object is moved sideways for an eye, a strip of what was behind it comes into view beside it, in that eye only. Normally that strip is filled row by row with the background next to it, mirrored. Turned on, the background behind near objects is made once for both eyes, from the background on either side, and the strip shows that: the same hidden surface in both eyes, the rows agree, and it is soft where the picture had nothing. Works best with sharpened depth edges. Softer than the mirrored picture; not yet judged in the headset.</value></data>
   <data name="ShowDepthMap" xml:space="preserve"><value>Show depth map instead of game</value></data>
-  <data name="ShowDepthMapTip" xml:space="preserve"><value>Show the depth used for 3D as a flat grayscale image: white is near, black is far. It is the depth after every setting above, including sharpened edges. Applies immediately. An unavailable depth map shows black. Untick to return to the game.</value></data>
+  <data name="ShowDepthMapTip" xml:space="preserve"><value>Show the processed depth map before convergence and 3D strength are applied. White is near and black is far. The picture is black when depth is unavailable. Uncheck to return to the game.</value></data>
   <data name="Steady" xml:space="preserve"><value>Steady depth — motion vectors</value></data>
   <data name="SteadyTip" xml:space="preserve"><value>Reduces depth shimmer: each new depth estimate is blended with the previous one, moved to where things are now by the graphics card's hardware motion estimator (its video engine, not the shader cores). Only where the motion is verified, so moving edges should not trail. Parts of the picture that have not changed keep their depth almost entirely, so a change elsewhere does not make them twitch. On by default; works on any GPU with a hardware motion estimator. Applies live; saved per game.</value></data>
   <data name="Fuse" xml:space="preserve"><value>Fuse with Depth Anything V2</value></data>

@@ -499,6 +499,16 @@
   </data>
   <data name="NearDepth" xml:space="preserve"><value>전경 깊이</value></data>
   <data name="FarDepth" xml:space="preserve"><value>배경 깊이</value></data>
+  <data name="ManualConvergence" xml:space="preserve"><value>수동 수렴 조절</value></data>
+  <data name="ConvergenceAuto" xml:space="preserve"><value>자동 · {0:F1} %</value></data>
+  <data name="ConvergenceAllFar" xml:space="preserve"><value>자동 · 모두 뒤쪽</value></data>
+  <data name="ConvergencePercent" xml:space="preserve"><value>{0:F1} %</value></data>
+  <data name="FarDepthLimited" xml:space="preserve"><value>{0:F0} % (최대 {1:F1} %)</value></data>
+  <data name="ConvergenceTip" xml:space="preserve"><value>화면과 일치하는 깊이를 검은색(0%)부터 흰색(100%)까지 선택합니다. 값이 클수록 더 많은 부분이 화면 뒤로 이동합니다. 선택을 해제하면 화면 거리나 좌석에 따라 자동으로 조절됩니다.</value></data>
+  <data name="FarDepthTip" xml:space="preserve"><value>VRX는 배경의 좌우 영상 간격을 두 눈 사이 거리로 제한합니다. 강도, 거리, 수렴을 변경해도 선택한 값은 유지됩니다.</value></data>
+  <data name="ShowConvergence" xml:space="preserve"><value>수렴 가이드 표시</value></data>
+  <data name="ShowConvergenceHint" xml:space="preserve"><value>3D에서 주황색은 흰색 화면 테두리 앞쪽이고 하늘색은 뒤쪽입니다. 원하는 대상이 녹색으로 바뀔 때까지 수렴을 조절하세요.</value></data>
+  <data name="ConvergenceInactive" xml:space="preserve"><value>가이드를 보려면 3D를 켜고 깊이 맵 미리 보기를 끄세요.</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>3D 강도</value>
   </data>
@@ -563,7 +573,7 @@
     <value>게임 대신 깊이 맵 표시</value>
   </data>
   <data name="ShowDepthMapTip" xml:space="preserve">
-    <value>3D에 쓰이는 깊이를 평면 흑백 이미지로 보여 줍니다. 흰색은 가깝고 검은색은 멉니다. 선명하게 한 경계를 포함해 위의 모든 설정이 적용된 뒤의 깊이입니다. 즉시 적용됩니다. 깊이 맵을 쓸 수 없으면 검은색으로 표시됩니다. 게임으로 돌아가려면 선택을 해제하세요.</value>
+    <value>수렴과 3D 강도를 적용하기 전의 처리된 깊이 맵을 표시합니다. 흰색은 가깝고 검은색은 멉니다. 깊이 정보가 없으면 화면이 검게 표시됩니다. 선택을 해제하면 게임으로 돌아갑니다.</value>
   </data>
   <data name="Steady" xml:space="preserve">
     <value>안정된 깊이 — 모션 벡터</value>

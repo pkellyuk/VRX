@@ -499,6 +499,16 @@
   </data>
   <data name="NearDepth" xml:space="preserve"><value>手前の奥行き</value></data>
   <data name="FarDepth" xml:space="preserve"><value>背景の奥行き</value></data>
+  <data name="ManualConvergence" xml:space="preserve"><value>手動で輻輳を調整</value></data>
+  <data name="ConvergenceAuto" xml:space="preserve"><value>自動 · {0:F1} %</value></data>
+  <data name="ConvergenceAllFar" xml:space="preserve"><value>自動 · すべて奥</value></data>
+  <data name="ConvergencePercent" xml:space="preserve"><value>{0:F1} %</value></data>
+  <data name="FarDepthLimited" xml:space="preserve"><value>{0:F0} %（最大 {1:F1} %）</value></data>
+  <data name="ConvergenceTip" xml:space="preserve"><value>画面と同じ位置にする深度を黒（0%）から白（100%）で指定します。値を上げると画面より奥に見える部分が増えます。チェックを外すと画面までの距離や座席に合わせて自動調整します。</value></data>
+  <data name="FarDepthTip" xml:space="preserve"><value>VRX は背景の左右のずれを両目の間隔までに制限します。強度、距離、輻輳を変更しても設定値は保持されます。</value></data>
+  <data name="ShowConvergence" xml:space="preserve"><value>輻輳ガイドを表示</value></data>
+  <data name="ShowConvergenceHint" xml:space="preserve"><value>3D 表示では白い画面枠の手前がオレンジ、奥が水色です。合わせたい対象が緑色になるまで輻輳を調整します。</value></data>
+  <data name="ConvergenceInactive" xml:space="preserve"><value>ガイドを表示するには 3D を有効にして深度マップのプレビューをオフにします。</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>3D の強さ</value>
   </data>
@@ -563,7 +573,7 @@
     <value>ゲームの代わりに深度マップを表示</value>
   </data>
   <data name="ShowDepthMapTip" xml:space="preserve">
-    <value>3D に使う深度を平面のグレースケール画像で表示します。白が近く、黒が遠くです。シャープにした境界を含め、上のすべての設定を適用した後の深度です。すぐに反映されます。深度マップがない場合は黒になります。チェックを外すとゲームに戻ります。</value>
+    <value>輻輳と 3D の強度を適用する前の処理済み深度マップを表示します。白は手前、黒は奥です。深度データがない場合は黒く表示されます。チェックを外すとゲームに戻ります。</value>
   </data>
   <data name="Steady" xml:space="preserve">
     <value>深度の安定化 — モーションベクトル</value>

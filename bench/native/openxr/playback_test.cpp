@@ -3,6 +3,7 @@
 #include "capture_scaler.h"
 #include "xr_frame_guard.h"
 #include "screen_anchor.h"
+#include "screen_depth.h"
 #include "capture_window.h"
 #include "desktop_control.h"
 #include "foreground_refinement.h"
@@ -665,6 +666,40 @@ static void TestCaptureSelection()
     Check(!MatchesCaptureWindow(window, L"", L"helldivers2.exe", 7), "title spoof cannot pass executable filter");
 }
 
+static void TestScreenDepth()
+{
+    auto close = [](float a, float b) { return std::abs(a - b) < 1e-5f; };
+    const auto normal = MakeScreenDepth(3, false, -1, 1, 1, true, 10);
+    Check(close(normal.invZFar, -0.25f) && close(normal.invZNear, 0.5f) && normal.farGain == 1,
+          "Auto retains 1.2 to 12 m at the usual distance");
+    const auto seat = MakeScreenDepth(7.5f, true, -1, 1, 2, true, 10);
+    Check(close(seat.invZFar, -0.1f) && close(seat.invZNear, 0.2f) && close(seat.farGain, 4.0f / 3),
+          "Auto scales around every cinema seat and limits far depth");
+    Check(MakeScreenDepth(1, false, -1, 1, 1, true, 10).invZNear < 0, "very close Auto screen is in front of the scene");
+    Check(close(MakeScreenDepth(2, false, -1, 1, 2, true, 10).farGain, 1.2f) &&
+          close(MakeScreenDepth(3, false, -1, 2, 2, true, 10).farGain, 2.0f / 3),
+          "distance and master strength both affect the far limit");
+    const auto manual = MakeScreenDepth(3, false, 50, 1, 2, true, 10);
+    Check(close(manual.invZNear, 0.375f) && close(manual.invZFar, -0.375f) && close(manual.farGain, 1 / 1.125f),
+          "manual split moves the zero crossing and the far limit without changing the span");
+    for (bool seated : { false, true })
+    for (float distance : { 1.0f, 1.2f, 3.0f, 7.5f, 8.0f })
+    for (float convergence : { -1.0f, 0.0f, 33.3f, 62.5f, 100.0f })
+    for (float strength : { 0.0f, 0.5f, 1.0f, 2.0f })
+    for (bool subpixel : { false, true })
+    for (float pixels : { 0.75f, 6.7f, 31.0f })
+    {
+        const auto depth = MakeScreenDepth(distance, seated, convergence, strength, 2, subpixel, pixels);
+        if (convergence >= 0)
+            Check(close(depth.invZFar + convergence / 100 * (depth.invZNear - depth.invZFar), 0),
+                  "manual convergence stays at screen depth");
+        const float shift = -depth.invZFar * strength * depth.farGain * distance * pixels;
+        Check(depth.farGain >= 0 && depth.farGain <= 2 && (subpixel ? shift : std::round(shift)) <= pixels + 1e-5f,
+              "far displacement must fit the per-eye shift to infinity");
+        if (strength == 0 || convergence == 0) Check(depth.farGain == 2, "no limit needed at zero outward shift");
+    }
+}
+
 static void TestDesktopControl()
 {
     DesktopSettings settings;
@@ -821,9 +856,20 @@ static void TestDesktopControl()
     Check(settings.nearDepth == 100 && settings.farDepth == 100, "v21 keeps original depth");
     std::string splitPrefix = layersPrefix + "63 11 165 24 175 90 4095 275 1 1 ";
     splitPrefix.replace(0, 6, "VRX 22");
-    Check(ParseDesktopSettings(splitPrefix + "0 200", settings) && settings.nearDepth == 0 && settings.farDepth == 200, "v22 independent depth limits");
+    Check(ParseDesktopSettings(splitPrefix + "0 200", settings) && settings.nearDepth == 0 && settings.farDepth == 200 &&
+          settings.convergence == -1 && !settings.showConvergence, "v22 independent depth limits, Auto with no guide");
     Check(!ParseDesktopSettings(splitPrefix + "-1 100", settings) && !ParseDesktopSettings(splitPrefix + "100 201", settings)
           && !ParseDesktopSettings(splitPrefix + "100", settings), "reject invalid or partial depth controls");
+    std::string convergencePrefix = splitPrefix + "65 145 ";
+    convergencePrefix.replace(0, 6, "VRX 23");
+    Check(ParseDesktopSettings(convergencePrefix + "-1 0", settings) && settings.convergence == -1 && !settings.showConvergence &&
+          ParseDesktopSettings(convergencePrefix + "42.5 1", settings) && settings.convergence == 42.5f && settings.showConvergence &&
+          ParseDesktopSettings(convergencePrefix + "0 1", settings) && ParseDesktopSettings(convergencePrefix + "100 0", settings),
+          "v23 Auto, manual convergence, both endpoints and guide");
+    for (const char* tail : { "", "0", "-2 0", "-0.1 0", "100.1 0", "nan 0", "0 2", "0 -1", "1 0 extra" })
+        Check(!ParseDesktopSettings(convergencePrefix + tail, settings), "reject invalid or partial convergence controls");
+    convergencePrefix.replace(0, 6, "VRX 24");
+    Check(!ParseDesktopSettings(convergencePrefix + "50 1", settings), "reject unknown control version");
     const std::string futurePrefix = "VRX 21 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 ";
     Check(ParseDesktopSettings(futurePrefix + "9 1 0 0 255 12 100 40 1 100 1 0", settings) && settings.env == kRoomEnvFuture,
           "v21 transports Future Room through live desktop settings");
@@ -3588,11 +3634,13 @@ int main(int argc, char** argv)
         const std::string path(argv[1]); DesktopSettings settings;
         Check(ReadDesktopSettings(std::wstring(path.begin(), path.end()), settings), "read C# emitted snapshot");
         Check(settings.width == 6.25f && settings.recenter == 4 && settings.menu == 7 && settings.menuKey == 120 && settings.foreground == 1 && settings.paired == 1 &&
-            settings.version == 22 && settings.nearDepth == 65 && settings.farDepth == 145 && settings.env == 0 && settings.seat == 1 && settings.layer == 0 && settings.showDepthMap == 0 && settings.roomLightColor == 0xFFB46B && settings.roomGlass == 0,
+            settings.version == 23 && settings.nearDepth == 65 && settings.farDepth == 145 && settings.convergence == 42.5f &&
+            settings.showConvergence == 1 && settings.env == 0 && settings.seat == 1 && settings.layer == 0 && settings.showDepthMap == 0 && settings.roomLightColor == 0xFFB46B && settings.roomGlass == 0,
             "C# to native control contract");
     }
     TestCaptureSelection();
     TestScreenAnchor();
+    TestScreenDepth();
     TestTrackingAndSwapchains();
     TestDepthPolicy();
     TestCaptureResizePixels();

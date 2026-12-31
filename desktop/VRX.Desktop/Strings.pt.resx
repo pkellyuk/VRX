@@ -499,6 +499,16 @@
   </data>
   <data name="NearDepth" xml:space="preserve"><value>Profundidade do primeiro plano</value></data>
   <data name="FarDepth" xml:space="preserve"><value>Profundidade do fundo</value></data>
+  <data name="ManualConvergence" xml:space="preserve"><value>Convergência manual</value></data>
+  <data name="ConvergenceAuto" xml:space="preserve"><value>Auto · {0:F1} %</value></data>
+  <data name="ConvergenceAllFar" xml:space="preserve"><value>Auto · Tudo atrás</value></data>
+  <data name="ConvergencePercent" xml:space="preserve"><value>{0:F1} %</value></data>
+  <data name="FarDepthLimited" xml:space="preserve"><value>{0:F0} % (máx. {1:F1} %)</value></data>
+  <data name="ConvergenceTip" xml:space="preserve"><value>Escolha a profundidade que coincide com a tela, do preto (0%) ao branco (100%). Valores maiores colocam mais elementos atrás da tela. Desmarque para ajustar a convergência conforme a distância ou o assento.</value></data>
+  <data name="FarDepthTip" xml:space="preserve"><value>O VRX limita a separação do fundo à distância entre os olhos. O valor escolhido é mantido ao alterar a intensidade, a distância ou a convergência.</value></data>
+  <data name="ShowConvergence" xml:space="preserve"><value>Mostrar convergência</value></data>
+  <data name="ShowConvergenceHint" xml:space="preserve"><value>Em 3D, o âmbar fica à frente da moldura branca da tela e o ciano fica atrás. Ajuste a convergência até que o objeto desejado fique verde.</value></data>
+  <data name="ConvergenceInactive" xml:space="preserve"><value>Para ver a guia, ative o 3D e desative a prévia do mapa de profundidade.</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>Intensidade 3D</value>
   </data>
@@ -563,7 +573,7 @@
     <value>Mostrar mapa de profundidade em vez do jogo</value>
   </data>
   <data name="ShowDepthMapTip" xml:space="preserve">
-    <value>Mostra a profundidade usada no 3D como uma imagem plana em tons de cinza: branco é perto, preto é longe. É a profundidade depois de todas as configurações acima, incluindo as bordas ajustadas. Aplica na hora. Um mapa de profundidade indisponível aparece preto. Desmarque para voltar ao jogo.</value>
+    <value>Mostra o mapa de profundidade processado antes de aplicar a convergência e a intensidade 3D. Branco indica perto e preto indica longe. A imagem fica preta quando não há dados de profundidade. Desmarque para voltar ao jogo.</value>
   </data>
   <data name="Steady" xml:space="preserve">
     <value>Profundidade estável — vetores de movimento</value>

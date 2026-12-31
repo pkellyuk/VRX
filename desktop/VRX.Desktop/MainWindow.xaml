@@ -322,8 +322,16 @@
       <Slider x:Name="StrengthSlider" Minimum="0" Maximum="2" Value="1" ValueChanged="SettingsChanged"/>
       <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{l:TrValue ValuePercent, Element=NearDepthSlider}"/><TextBlock Style="{StaticResource Label}" Text="{l:Tr NearDepth}"/></DockPanel>
       <Slider x:Name="NearDepthSlider" Minimum="0" Maximum="200" Value="100" TickFrequency="5" SmallChange="5" LargeChange="10" IsSnapToTickEnabled="True" ValueChanged="SettingsChanged"/>
-      <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{l:TrValue ValuePercent, Element=FarDepthSlider}"/><TextBlock Style="{StaticResource Label}" Text="{l:Tr FarDepth}"/></DockPanel>
-      <Slider x:Name="FarDepthSlider" Minimum="0" Maximum="200" Value="100" TickFrequency="5" SmallChange="5" LargeChange="10" IsSnapToTickEnabled="True" ValueChanged="SettingsChanged"/>
+      <DockPanel><TextBlock x:Name="FarDepthValue" DockPanel.Dock="Right" Style="{StaticResource Value}"/><TextBlock Style="{StaticResource Label}" Text="{l:Tr FarDepth}"/></DockPanel>
+      <Slider x:Name="FarDepthSlider" Minimum="0" Maximum="200" Value="100" TickFrequency="5" SmallChange="5" LargeChange="10" IsSnapToTickEnabled="True" ValueChanged="SettingsChanged" ToolTip="{l:Tr FarDepthTip}"/>
+      <DockPanel>
+       <TextBlock x:Name="ConvergenceValue" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Value}"/>
+       <CheckBox x:Name="ManualConvergenceCheck" Content="{l:Tr ManualConvergence}" Checked="SettingsChanged" Unchecked="SettingsChanged" ToolTip="{l:Tr ConvergenceTip}"/>
+      </DockPanel>
+      <Slider x:Name="ConvergenceSlider" Minimum="0" Maximum="100" Value="33.3" TickFrequency="0.1" SmallChange="0.1" LargeChange="5" IsSnapToTickEnabled="True"
+              IsEnabled="{Binding ElementName=ManualConvergenceCheck, Path=IsChecked}" ValueChanged="SettingsChanged" AutomationProperties.Name="{l:Tr ManualConvergence}" ToolTip="{l:Tr ConvergenceTip}" ToolTipService.ShowOnDisabled="True"/>
+      <CheckBox x:Name="ShowConvergenceCheck" Content="{l:Tr ShowConvergence}" ToolTip="{l:Tr ShowConvergenceHint}" Checked="SettingsChanged" Unchecked="SettingsChanged"/>
+      <TextBlock x:Name="ConvergenceHint" Style="{StaticResource Hint}" Margin="26,0,0,8" Visibility="Collapsed"/>
       <CheckBox x:Name="StereoCheck" Content="{l:Tr EnableStereo}" IsChecked="True" Checked="SettingsChanged" Unchecked="SettingsChanged"/>
       <CheckBox x:Name="FastModelCheck" Content="{l:Tr FastModel}" IsChecked="True" Checked="SettingsChanged" Unchecked="SettingsChanged" ToolTip="{l:Tr FastModelTip}"/>
       <DockPanel><TextBlock x:Name="EdgeValue" DockPanel.Dock="Right" Style="{StaticResource Value}"/><TextBlock Style="{StaticResource Label}" Text="{l:Tr EdgeFlatten}"/></DockPanel>
