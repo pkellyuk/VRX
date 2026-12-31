@@ -351,11 +351,21 @@ static const int STRETCH_GAP = 2;
 // smoothly receding surface into ~25 flat bands with a 1 px step between them, which
 // reads as ridges ("ploughed field") on uniform texture; sampling the colour at the
 // fractional source position that lands on this destination removes them.
+// Screen-relative disparity pivots at zero. Head-locked uses absolute inverse
+// metres, so pivot at the default screen and respect the far clip. See kWarpHlsl.
+static inline float SplitDepth(float z, float nearGain, float farGain, float depthPivot, float farZ)
+{
+    float gain = z >= depthPivot ? nearGain : farGain;
+    if (gain == 1.0f) return z;
+    float adjusted = depthPivot + (z - depthPivot) * gain;
+    return depthPivot > 0 && adjusted < 1.0f / farZ ? 1.0f / farZ : adjusted;
+}
+
 static void WarpEyeFill(const std::vector<unsigned char>& scene, const std::vector<float>& near01,
                         float eyeOffset, float focalPx, float scale, float invZNear, float invZFar,
                         float nearZ, float farZ, bool doWarp, int fillMode,
                         unsigned char* outRGBA, float* outDepth, bool subpixel = false, float edgeFade = 0.0f,
-                        const uint32_t* back = nullptr)     // W x H background layer, for FILL_LAYER
+                        const uint32_t* back = nullptr, float nearGain = 1, float farGain = 1, float depthPivot = 0)     // W x H background layer, for FILL_LAYER
 {
     if (!outRGBA || !outDepth) return;
     if (scene.size() != (size_t)W * H * 3 || near01.size() != (size_t)W * H) return;
@@ -379,7 +389,7 @@ static void WarpEyeFill(const std::vector<unsigned char>& scene, const std::vect
             {
                 // Content at distance Z sits at -focal*E/Z in the eye's image
                 // relative to the cyclopean image (left eye: shifted right).
-                float invZ = invZFar + nrow[x] * (invZNear - invZFar);
+                float invZ = SplitDepth(invZFar + nrow[x] * (invZNear - invZFar), nearGain, farGain, depthPivot, farZ);
                 const float s = scale * focalPx * eyeOffset * invZ * EdgeWeight(x, W, edgeFade);
                 destF = (float)x - s;
                 dx = x - (int)lroundf(s);
@@ -428,7 +438,7 @@ static void WarpEyeFill(const std::vector<unsigned char>& scene, const std::vect
                 // background that lands on h comes from h moved back by that shift.
                 const bool useLeft = lastValid >= 0 && !(rightValid >= 0 && nrow[rightValid] < nrow[lastValid]);
                 const int anchor = useLeft ? lastValid : rightValid;
-                const float invZ = invZFar + nrow[anchor] * (invZNear - invZFar);
+                const float invZ = SplitDepth(invZFar + nrow[anchor] * (invZNear - invZFar), nearGain, farGain, depthPivot, farZ);
                 const float sa = scale * focalPx * eyeOffset * invZ;
                 FillHole(src, nrow, W, x, r, lastValid, rightValid, FILL_MIRROR);    // src[h] = -2 - the mirrored pixel: its detail
                 for (int h = x; h < r; h++)
@@ -470,7 +480,7 @@ static void WarpEyeFill(const std::vector<unsigned char>& scene, const std::vect
                     crow[x * 4 + ch] = (unsigned char)lroundf((soft + share * (own - soft)) * 255.0f);
                 }
                 crow[x * 4 + 3] = 255;
-                float invZ = invZFar + layerNear[x] * (invZNear - invZFar);
+                float invZ = SplitDepth(invZFar + layerNear[x] * (invZNear - invZFar), nearGain, farGain, depthPivot, farZ);
                 drow[x] = (farZ / (farZ - nearZ)) * (1.0f - nearZ * invZ);
                 continue;
             }
@@ -489,7 +499,7 @@ static void WarpEyeFill(const std::vector<unsigned char>& scene, const std::vect
                 crow[x * 4 + ch] = (unsigned char)lroundf((c0 + fr * (c1 - c0)) * 255.0f);
             }
             crow[x * 4 + 3] = 255;
-            float invZ = invZFar + nrow[s] * (invZNear - invZFar);
+            float invZ = SplitDepth(invZFar + nrow[s] * (invZNear - invZFar), nearGain, farGain, depthPivot, farZ);
             drow[x] = (farZ / (farZ - nearZ)) * (1.0f - nearZ * invZ);
         }
     }

@@ -497,6 +497,8 @@
   <data name="NeedsRoom" xml:space="preserve">
     <value>ルームが必要</value>
   </data>
+  <data name="NearDepth" xml:space="preserve"><value>手前の奥行き</value></data>
+  <data name="FarDepth" xml:space="preserve"><value>背景の奥行き</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>3D の強さ</value>
   </data>

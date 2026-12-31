@@ -818,6 +818,12 @@ static void TestDesktopControl()
         Check(!ParseDesktopSettings(lifePrefix+bad,settings),"invalid or incomplete v20 snapshot rejected");
     std::string layersPrefix=lifePrefix;layersPrefix.replace(0,6,"VRX 21");
     Check(ParseDesktopSettings(layersPrefix+"63 11 165 24 175 90 4095 275 1 1",settings) && settings.lifeLayers==4095 && settings.lifeReactivity==275 && settings.beamReactions==1 && settings.vrex==1,"v21 layers, reactivity, beam reactions and Vrex");
+    Check(settings.nearDepth == 100 && settings.farDepth == 100, "v21 keeps original depth");
+    std::string splitPrefix = layersPrefix + "63 11 165 24 175 90 4095 275 1 1 ";
+    splitPrefix.replace(0, 6, "VRX 22");
+    Check(ParseDesktopSettings(splitPrefix + "0 200", settings) && settings.nearDepth == 0 && settings.farDepth == 200, "v22 independent depth limits");
+    Check(!ParseDesktopSettings(splitPrefix + "-1 100", settings) && !ParseDesktopSettings(splitPrefix + "100 201", settings)
+          && !ParseDesktopSettings(splitPrefix + "100", settings), "reject invalid or partial depth controls");
     const std::string futurePrefix = "VRX 21 6.25 3.5 0 0 1 0 1 1 187 120 4 7 0 1 0 1 1 0 1 1 0 0 85 0 40 60 25 50 16765347 4 1 12 100 1 1 1 1 ";
     Check(ParseDesktopSettings(futurePrefix + "9 1 0 0 255 12 100 40 1 100 1 0", settings) && settings.env == kRoomEnvFuture,
           "v21 transports Future Room through live desktop settings");
@@ -3582,7 +3588,7 @@ int main(int argc, char** argv)
         const std::string path(argv[1]); DesktopSettings settings;
         Check(ReadDesktopSettings(std::wstring(path.begin(), path.end()), settings), "read C# emitted snapshot");
         Check(settings.width == 6.25f && settings.recenter == 4 && settings.menu == 7 && settings.menuKey == 120 && settings.foreground == 1 && settings.paired == 1 &&
-            settings.version == 21 && settings.env == 0 && settings.seat == 1 && settings.layer == 0 && settings.showDepthMap == 0 && settings.roomLightColor == 0xFFB46B && settings.roomGlass == 0,
+            settings.version == 22 && settings.nearDepth == 65 && settings.farDepth == 145 && settings.env == 0 && settings.seat == 1 && settings.layer == 0 && settings.showDepthMap == 0 && settings.roomLightColor == 0xFFB46B && settings.roomGlass == 0,
             "C# to native control contract");
     }
     TestCaptureSelection();

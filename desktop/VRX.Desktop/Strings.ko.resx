@@ -497,6 +497,8 @@
   <data name="NeedsRoom" xml:space="preserve">
     <value>룸 필요</value>
   </data>
+  <data name="NearDepth" xml:space="preserve"><value>전경 깊이</value></data>
+  <data name="FarDepth" xml:space="preserve"><value>배경 깊이</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>3D 강도</value>
   </data>

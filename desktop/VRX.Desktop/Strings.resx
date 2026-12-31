@@ -185,6 +185,8 @@
   <data name="NeedsRoom" xml:space="preserve"><value>Needs the room</value></data>
 
   <!-- 5 3D & depth -->
+  <data name="NearDepth" xml:space="preserve"><value>Near depth</value></data>
+  <data name="FarDepth" xml:space="preserve"><value>Far depth</value></data>
   <data name="Strength3D" xml:space="preserve"><value>3D strength</value></data>
   <data name="EnableStereo" xml:space="preserve"><value>Enable stereo 3D</value></data>
   <data name="FastModel" xml:space="preserve"><value>Fast depth model — ZipDepth</value></data>

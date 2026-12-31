@@ -497,6 +497,8 @@
   <data name="NeedsRoom" xml:space="preserve">
     <value>需要开启房间</value>
   </data>
+  <data name="NearDepth" xml:space="preserve"><value>前景深度</value></data>
+  <data name="FarDepth" xml:space="preserve"><value>背景深度</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>3D 强度</value>
   </data>

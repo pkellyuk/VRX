@@ -288,6 +288,7 @@ public partial class MainWindow : Window
         loading = true;
         WidthSlider.Value = p.Width; DistanceSlider.Value = p.Distance; HeightSlider.Value = p.Height;
         HorizontalSlider.Value = p.Horizontal; StrengthSlider.Value = p.Strength;
+        NearDepthSlider.Value = p.NearDepth; FarDepthSlider.Value = p.FarDepth;
         FollowCheck.IsChecked = p.Follow; StereoCheck.IsChecked = p.Stereo; DismissCheck.IsChecked = p.AutoDismiss; DesktopAwayCheck.IsChecked = p.DesktopWhenAway;
         ForegroundCheck.IsChecked = p.ForegroundRefinement;
         TimingList.SelectedIndex = p.MatchFrameToDepth ? 2 : p.DelayToDepth ? 1 : 0;
@@ -357,6 +358,7 @@ public partial class MainWindow : Window
         var p = new Profile { ExecutablePath = profile.ExecutablePath,
             PreferredWindowTitle = (WindowList.SelectedItem as GameWindow)?.Title ?? profile.PreferredWindowTitle, Width = WidthSlider.Value,
             Distance = DistanceSlider.Value, Height = HeightSlider.Value, Horizontal = HorizontalSlider.Value,
+            NearDepth = (int)NearDepthSlider.Value, FarDepth = (int)FarDepthSlider.Value,
             Strength = StrengthSlider.Value, Follow = FollowCheck.IsChecked == true, Stereo = StereoCheck.IsChecked == true,
             ForegroundRefinement = ForegroundCheck.IsChecked == true,
             MatchFrameToDepth = TimingList.SelectedIndex == 2,
@@ -1625,7 +1627,7 @@ public partial class MainWindow : Window
         if (EngineSession.BlockedMessage(2) != null) throw new Exception("Other engine start errors must keep Windows' own message");
         var observed = RunningApps.List(false);
         File.WriteAllLines(Path.Combine(output, "enumerated-apps.txt"), observed.Select(a => $"{a.Pid} | {a.FullPath} | {string.Join("; ", a.Windows)}"));
-        var one = new Profile { ExecutablePath = Path.Combine(output, "one", "game.exe"), Width = 6.25, Distance = 3.5, Height = .2, Horizontal = .4, Strength = .8, MenuKey = 0x78 };
+        var one = new Profile { ExecutablePath = Path.Combine(output, "one", "game.exe"), Width = 6.25, Distance = 3.5, Height = .2, Horizontal = .4, Strength = .8, NearDepth = 65, FarDepth = 145, MenuKey = 0x78 };
         var two = new Profile { ExecutablePath = Path.Combine(output, "two", "game.exe"), Width = 4, ForegroundRefinement = false, MatchFrameToDepth = true, FastDepthModel = false };
         store.Save(one); store.Save(two);
         if (store.Load(one.ExecutablePath).Width != 6.25 || store.Load(two.ExecutablePath).Width != 4 || store.FileFor(one.ExecutablePath) == store.FileFor(two.ExecutablePath))
@@ -1633,6 +1635,11 @@ public partial class MainWindow : Window
         if (!store.Load(one.ExecutablePath).ForegroundRefinement || store.Load(two.ExecutablePath).ForegroundRefinement)
             throw new Exception("Foreground refinement default/opt-out did not round-trip per executable");
         var legacy = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(store.FileFor(one.ExecutablePath)))!.AsObject();
+        if (store.Load(one.ExecutablePath) is not { NearDepth: 65, FarDepth: 145 } ||
+            store.Load(two.ExecutablePath) is not { NearDepth: 100, FarDepth: 100 })
+            throw new Exception("Depth multipliers did not round-trip per game");
+        legacy.Remove("NearDepth");
+        legacy.Remove("FarDepth");
         legacy.Remove("ForegroundRefinement");
         legacy.Remove("MatchFrameToDepth");
         legacy.Remove("DelayToDepth");
@@ -1662,6 +1669,9 @@ public partial class MainWindow : Window
         legacy.Remove("FuseModels");
         legacy.Remove("DesktopWhenAway");
         File.WriteAllText(store.FileFor(one.ExecutablePath), legacy.ToJsonString());
+        if (store.Load(one.ExecutablePath) is not { NearDepth: 100, FarDepth: 100 } ||
+            new Profile { NearDepth = -1 }.Valid() || new Profile { FarDepth = 201 }.Valid())
+            throw new Exception("Legacy depth defaults or multiplier bounds failed");
         if (!store.Load(one.ExecutablePath).FastDepthModel || store.Load(two.ExecutablePath).FastDepthModel)
             throw new Exception("Fast depth model must default on for old profiles and keep a per-game opt-out");
         if (!store.Load(one.ExecutablePath).ForegroundRefinement) throw new Exception("Old profiles must default foreground refinement on");
@@ -1690,33 +1700,33 @@ public partial class MainWindow : Window
         var coloured = new Profile { Ambilight = true, AmbilightStrength = 40, WorldColor = "#2A3441" };
         var roomy = new Profile { Room = 45 };
         var glassy = new Profile { Room = 45, RoomGlass = 60, RoomReflections = 25, RoomLight = 40, RoomLightColor = "#FFD1A3" };
-        if (!new Profile().Control(0, 0, false).StartsWith("VRX 21 ") || !new Profile().Control(0, 0, false).TrimEnd().EndsWith(" 0 1 1 0 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") ||
-            !original.Control(0, 0, false).TrimEnd().EndsWith(" 0 0 1 0 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") || !both.Control(0, 0, false).TrimEnd().EndsWith(" 1 1 1 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") ||
-            !unsteady.Control(0, 0, false).TrimEnd().EndsWith(" 1 0 0 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") || !delayed.Control(0, 0, false).TrimEnd().EndsWith(" 0 1 1 0 1 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") ||
-            !matchedWins.Control(0, 0, false).TrimEnd().EndsWith(" 1 1 1 0 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") || !wholePixel.Control(0, 0, false).TrimEnd().EndsWith(" 1 1 0 0 0 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") ||
-            !curved.Control(0, 0, false).TrimEnd().EndsWith(" 1 65 1 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") || !coloured.Control(0, 0, false).TrimEnd().EndsWith(" 0 1 40 2765889 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") ||
-            !roomy.Control(0, 0, false).TrimEnd().EndsWith(" 0 0 85 0 45 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") ||
-            !glassy.Control(0, 0, false).TrimEnd().EndsWith(" 0 0 85 0 45 60 25 40 16765347 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0"))
-            throw new Exception("Control snapshot must be v21 ending with the matched, fast-model, steady, fuse, delayed and sub-pixel flags, the curve percentage, the ambilight flag and strength, the world colour, the room level and the room's glass, reflections, light and light colour, the edge flattening, the edge steps flag and least change, the widening, the thin parts flag, the sharpened edges flag, the depth map flag, the background layer flag, the environment, the seat, life settings, layer mask, reactivity, beams and Vrex (see desktop_control.h)");
+        if (!new Profile().Control(0, 0, false).StartsWith("VRX 22 ") || !new Profile().Control(0, 0, false).TrimEnd().EndsWith(" 0 1 1 0 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
+            !original.Control(0, 0, false).TrimEnd().EndsWith(" 0 0 1 0 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") || !both.Control(0, 0, false).TrimEnd().EndsWith(" 1 1 1 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
+            !unsteady.Control(0, 0, false).TrimEnd().EndsWith(" 1 0 0 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") || !delayed.Control(0, 0, false).TrimEnd().EndsWith(" 0 1 1 0 1 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
+            !matchedWins.Control(0, 0, false).TrimEnd().EndsWith(" 1 1 1 0 0 1 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") || !wholePixel.Control(0, 0, false).TrimEnd().EndsWith(" 1 1 0 0 0 0 0 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
+            !curved.Control(0, 0, false).TrimEnd().EndsWith(" 1 65 1 85 0 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") || !coloured.Control(0, 0, false).TrimEnd().EndsWith(" 0 1 40 2765889 0 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
+            !roomy.Control(0, 0, false).TrimEnd().EndsWith(" 0 0 85 0 45 0 0 0 16757867 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
+            !glassy.Control(0, 0, false).TrimEnd().EndsWith(" 0 0 85 0 45 60 25 40 16765347 0 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100"))
+            throw new Exception("Control snapshot must be v22 ending with the matched, fast-model, steady, fuse, delayed and sub-pixel flags, the curve percentage, the ambilight flag and strength, the world colour, the room level and the room's glass, reflections, light and light colour, the edge flattening, the edge steps flag and least change, the widening, the thin parts flag, the sharpened edges flag, the depth map flag, the background layer flag, the environment, the seat, life settings, layer mask, reactivity, beams and Vrex (see desktop_control.h)");
         if (!store.Load(one.ExecutablePath).SteadyDepth || store.Load(one.ExecutablePath).FuseModels)
             throw new Exception("Profiles saved before steady/fuse existed must load with steadying on and fusion off");
         if (!store.Load(one.ExecutablePath).SubpixelWarp)
             throw new Exception("Profiles saved before the sub-pixel warp existed must load with it on");
-        if (store.Load(one.ExecutablePath).EdgeFlatten != 0 || new Profile().EdgeFlatten != 0 || !new Profile { EdgeFlatten = 9 }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 9 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") ||
+        if (store.Load(one.ExecutablePath).EdgeFlatten != 0 || new Profile().EdgeFlatten != 0 || !new Profile { EdgeFlatten = 9 }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 9 0 12 100 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
             new Profile { EdgeFlatten = 16 }.Valid() || new Profile { EdgeFlatten = -1 }.Valid())
             throw new Exception("Old and new profiles must have the edge flattening off; it is in the snapshot and 0 to 15");
         var legacyEdges = store.Load(one.ExecutablePath);
         if (legacyEdges.EdgeSteps || legacyEdges.EdgeStepMin != 12 || legacyEdges.WidenNear != 100 ||
-            !new Profile { EdgeSteps = true, EdgeStepMin = 30, WidenNear = 200 }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 1 30 200 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0") ||
+            !new Profile { EdgeSteps = true, EdgeStepMin = 30, WidenNear = 200 }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 1 30 200 0 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
             new Profile { EdgeStepMin = 4 }.Valid() || new Profile { EdgeStepMin = 61 }.Valid() || new Profile { WidenNear = -1 }.Valid() || new Profile { WidenNear = 301 }.Valid())
             throw new Exception("Profiles saved before the edge steps existed must load with them off, at 12 % and 100 % widening; they follow the edge flattening in the snapshot");
-        if (store.Load(one.ExecutablePath).ThinParts || !new Profile { ThinParts = true }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 1 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0"))
+        if (store.Load(one.ExecutablePath).ThinParts || !new Profile { ThinParts = true }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 1 0 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100"))
             throw new Exception("Profiles saved before the thin parts setting existed must load with it off; it follows the widening in the snapshot");
-        if (store.Load(one.ExecutablePath).SharpenEdges || !new Profile { SharpenEdges = true }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 1 0 0 0 1 0 0 255 12 100 40 1 100 1 0"))
+        if (store.Load(one.ExecutablePath).SharpenEdges || !new Profile { SharpenEdges = true }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 1 0 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100"))
             throw new Exception("Profiles saved before the sharpened depth edges existed must load with them off; it follows the thin parts flag in the snapshot");
-        if (store.Load(one.ExecutablePath).ShowDepthMap || new Profile().ShowDepthMap || !new Profile { ShowDepthMap = true }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 0 1 0 0 1 0 0 255 12 100 40 1 100 1 0"))
+        if (store.Load(one.ExecutablePath).ShowDepthMap || new Profile().ShowDepthMap || !new Profile { ShowDepthMap = true }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 0 1 0 0 1 0 0 255 12 100 40 1 100 1 0 100 100"))
             throw new Exception("The depth map must not be shown by old or new profiles; it follows the sharpened edges flag in the snapshot");
-        if (store.Load(one.ExecutablePath).BackLayer || new Profile().BackLayer || !new Profile { BackLayer = true }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 0 0 1 0 1 0 0 255 12 100 40 1 100 1 0"))
+        if (store.Load(one.ExecutablePath).BackLayer || new Profile().BackLayer || !new Profile { BackLayer = true }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 0 0 1 0 1 0 0 255 12 100 40 1 100 1 0 100 100"))
             throw new Exception("Profiles saved before the background layer existed must load with it off; it is followed by the environment");
         if (store.Load(one.ExecutablePath).ScreenCurve != 0 || store.Load(one.ExecutablePath).Ambilight)
             throw new Exception("Profiles saved before the curve and ambilight existed must load flat, with no glow");
@@ -1724,7 +1734,7 @@ public partial class MainWindow : Window
             throw new Exception("Profiles saved before the glow strength and world colour existed must load at 85 % and black");
         if (store.Load(one.ExecutablePath).Room != 0) throw new Exception("Profiles saved before the room existed must load with it off");
         if (store.Load(one.ExecutablePath).RoomEnvironment != Profile.EnvironmentRoom || new Profile().RoomEnvironment != Profile.EnvironmentRoom ||
-            !new Profile { RoomEnvironment = Profile.EnvironmentLounge }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 0 0 0 3 1 0 0 255 12 100 40 1 100 1 0") ||
+            !new Profile { RoomEnvironment = Profile.EnvironmentLounge }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 0 0 0 3 1 0 0 255 12 100 40 1 100 1 0 100 100") ||
             new Profile { RoomEnvironment = Profile.EnvironmentCount }.Valid() || new Profile { RoomEnvironment = -1 }.Valid() || !new Profile { RoomEnvironment = Profile.EnvironmentOpenAir }.Valid())
             throw new Exception("Profiles saved before the environments existed must load in the room; the environment comes before the seat, in range");
         var appearanceStore = new ProfileStore(Path.Combine(output, "appearance-settings"));
@@ -1762,7 +1772,7 @@ public partial class MainWindow : Window
         store.Save(lifeProfile);
         var savedLife = store.Load(one.ExecutablePath);
         if (savedLife.LifeFlags != 63 || savedLife.VisualPreset != 11 || savedLife.CreatureSpecies != 165 || savedLife.CreatureCount != 24 ||
-            savedLife.EffectsBrightness != 175 || savedLife.ParticleDensity != 90 || !savedLife.Control(0,0,false).TrimEnd().EndsWith(" 63 11 165 24 175 90 2048 100 1 0"))
+            savedLife.EffectsBrightness != 175 || savedLife.ParticleDensity != 90 || !savedLife.Control(0,0,false).TrimEnd().EndsWith(" 63 11 165 24 175 90 2048 100 1 0 100 100"))
             throw new Exception("All room life settings must survive persistence and the v20 control snapshot");
         if (new Profile { VisualPreset = 12 }.Valid() || new Profile { CreatureCount = 25 }.Valid() ||
             new Profile { CreatureSpecies = 256 }.Valid() || new Profile { EffectsBrightness = 201 }.Valid() || new Profile { ParticleDensity = -1 }.Valid())
@@ -1778,13 +1788,13 @@ public partial class MainWindow : Window
         // The theatre's seat: the middle for old and new profiles, the snapshot's last value, 0 to 2;
         // its distance is room.h RoomTheatreLayout's (playback_test checks the same numbers there).
         if (store.Load(one.ExecutablePath).RoomSeat != Profile.SeatMiddle || new Profile().RoomSeat != Profile.SeatMiddle ||
-            !new Profile { RoomEnvironment = Profile.EnvironmentTheatre, RoomSeat = Profile.SeatRear }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 0 0 0 4 2 0 0 255 12 100 40 1 100 1 0") ||
+            !new Profile { RoomEnvironment = Profile.EnvironmentTheatre, RoomSeat = Profile.SeatRear }.Control(0, 0, false).TrimEnd().EndsWith(" 16757867 0 0 12 100 0 0 0 0 4 2 0 0 255 12 100 40 1 100 1 0 100 100") ||
             new Profile { RoomSeat = Profile.SeatCount }.Valid() || new Profile { RoomSeat = -1 }.Valid() || !new Profile { RoomEnvironment = Profile.EnvironmentTheatre }.Valid() ||
             new Profile { RoomEnvironment = Profile.EnvironmentCount }.Valid())
             throw new Exception("The theatre and its seat: the middle by default and for old profiles, last in the snapshot, the seat 0 to 2 and the environment in range");
         foreach (int themedEnvironment in new[] { Profile.EnvironmentDungeon, Profile.EnvironmentHell, Profile.EnvironmentCyberpunk, Profile.EnvironmentStarship, Profile.EnvironmentFuture, Profile.EnvironmentLuxury, Profile.EnvironmentHeaven, Profile.EnvironmentMoon, Profile.EnvironmentXeno, Profile.EnvironmentWaifu, Profile.EnvironmentDeco, Profile.EnvironmentGothic, Profile.EnvironmentTemplar, Profile.EnvironmentPatriot, Profile.EnvironmentLunar, Profile.EnvironmentSamurai, Profile.EnvironmentCrystal })
             if (!new Profile { RoomEnvironment = themedEnvironment }.Valid() ||
-                !new Profile { RoomEnvironment = themedEnvironment }.Control(0,0,false).TrimEnd().EndsWith($" {themedEnvironment} 1 0 0 255 12 100 40 1 100 1 0"))
+                !new Profile { RoomEnvironment = themedEnvironment }.Control(0,0,false).TrimEnd().EndsWith($" {themedEnvironment} 1 0 0 255 12 100 40 1 100 1 0 100 100"))
                 throw new Exception("Themed rooms must be valid saved profiles and reach the engine through control snapshots");
         if (Math.Abs(Profile.TheatreDistance(5.7f, Profile.SeatFront) - 4.56f) > 1e-4f || Math.Abs(Profile.TheatreDistance(5.7f, Profile.SeatRear) - 11.4f) > 1e-4f ||
             Math.Abs(Profile.TheatreDistance(5.7f, Profile.SeatMiddle) - (4.56f + 3 * 6.84f / 7)) > 1e-4f || Math.Abs(Profile.TheatreDistance(10f, Profile.SeatRear) - 20f) > 1e-4f ||
@@ -1961,7 +1971,7 @@ public partial class MainWindow : Window
         ChosenEnvironment = Profile.EnvironmentStudio;
         if (EnvironmentList.SelectedIndex != 0 || !Profile.IsHall(Profile.EnvironmentStudio) || Profile.HasSeats(Profile.EnvironmentStudio) || SeatRow.Visibility == Visibility.Visible || Seated || !DistanceSlider.IsEnabled ||
             !LightSlider.IsEnabled || GlassSlider.IsEnabled || ReadProfile().RoomEnvironment != Profile.EnvironmentStudio || ReadProfile().RoomLight != Profile.LuxuryRoomLight || !ReadProfile().Valid() ||
-            !new Profile { RoomEnvironment = Profile.EnvironmentStudio }.Control(0, 0, false).TrimEnd().EndsWith(" 22 1 0 0 255 12 100 40 1 100 1 0"))
+            !new Profile { RoomEnvironment = Profile.EnvironmentStudio }.Control(0, 0, false).TrimEnd().EndsWith(" 22 1 0 0 255 12 100 40 1 100 1 0 100 100"))
             throw new Exception("The gaming room must be first, keep the Distance slider, turn its lights up and reach the engine as 22");
         // The lounge likewise: its sofa is where the Distance slider puts it.
         ChosenEnvironment = Profile.EnvironmentTheatre;

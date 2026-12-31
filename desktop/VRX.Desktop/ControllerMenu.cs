@@ -1343,6 +1343,28 @@ public sealed partial class ControllerMenu : IDisposable
         for (int i = 0; i < sections.Count; i++)
         {
             Section(sections[i]); Tick();
+            if (sections[i].Name == "DepthSection")
+            {
+                var sliders = targets.Keys.OfType<Slider>().Select(track =>
+                    (Track: track, Source: (Slider)BindingOperations.GetBinding(track, RangeBase.ValueProperty)!.Source));
+                var master = sliders.Single(pair => pair.Source.Name == "StrengthSlider").Source;
+                double strength = master.Value;
+                foreach (string name in new[] { "NearDepthSlider", "FarDepthSlider" })
+                {
+                    var pair = sliders.Single(item => item.Source.Name == name);
+                    double original = pair.Source.Value;
+                    pair.Track.SetCurrentValue(RangeBase.ValueProperty, original == 65 ? 150.0 : 65.0);
+                    Tick();
+                    if (pair.Source.Value == original || pair.Source.Value != pair.Track.Value || master.Value != strength)
+                        throw new Exception($"Controller {name} failed to update independently");
+                    pair.Source.Value = original;
+                    Tick();
+                    if (pair.Track.Value != original) throw new Exception($"Desktop {name} failed to sync");
+                }
+                var depthImage = new PngBitmapEncoder(); depthImage.Frames.Add(BitmapFrame.Create(bitmap));
+                using var depthFile = File.Create(System.IO.Path.Combine(output, "controller-menu-depth.png"));
+                depthImage.Save(depthFile);
+            }
             if (i == 1)
             {
                 var image = new PngBitmapEncoder(); image.Frames.Add(BitmapFrame.Create(bitmap));

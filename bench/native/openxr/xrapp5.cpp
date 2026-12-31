@@ -394,6 +394,7 @@ struct WarpConstants                    // must match cbuffer C in kWarpHlsl
     float edgeFade;                     // px: the shift fades to zero this near the left/right edges (EdgeWeight); 0 = none
     float rowSnap;                      // nearness: depth rows further apart than this are not blended between (edges::ROW_SNAP); 0 = always blend
     uint32_t showDepthMap;              // 0 the picture, 1 the depth, 2 no depth to show (black)
+    float nearGain = 1, farGain = 1, depthPivot = 0;
     uint32_t bw, bh;                    // the background layer's size (backBuf, for fillMode 2); 0 = there is none
 };
 
@@ -2138,8 +2139,17 @@ cbuffer C : register(b0)
     float edgeFade;     // px: the shift fades to zero this near the left/right edges (EdgeWeight in xr_common.h); 0 = none
     float rowSnap;      // nearness: depth rows further apart than this are not blended between (depth_edges.h); 0 = always blend
     uint  showDepthMap; // 0 the picture, 1 the depth, 2 no depth to show (black)
+    float nearGain, farGain, depthPivot;
     uint  BW; uint BH;  // the background layer's size; 0 = there is none
 };
+
+float SplitDepth(float z)
+{
+    float gain = z >= depthPivot ? nearGain : farGain;
+    if (gain == 1.0f) return z;
+    float adjusted = depthPivot + (z - depthPivot) * gain;
+    return depthPivot > 0 && adjusted < 1.0f / farZ ? 1.0f / farZ : adjusted;
+}
 
 Texture2D<float4>        scene    : register(t0);
 StructuredBuffer<float>  nearBuf  : register(t1);   // DW x DH, 0 = far .. 1 = near
@@ -2228,7 +2238,7 @@ void main(uint3 id : SV_DispatchThreadID)
         float destF = (float)x;
         if (doWarp != 0)
         {
-            float invZ = invZFar + n * (invZNear - invZFar);
+            float invZ = SplitDepth(invZFar + n * (invZNear - invZFar));
             float s = scaleFocal * eye * invZ;
             if (edgeFade > 0.0)
             {
@@ -2314,7 +2324,7 @@ void main(uint3 id : SV_DispatchThreadID)
                 // The background layer, at the place the background that lands here
                 // comes from: this position moved back by the farther side's shift.
                 // With it, the mirrored pixel (as fillMode 1 below): its fine detail.
-                float invZa = invZFar + anchorNear * (invZNear - invZFar);
+                float invZa = SplitDepth(invZFar + anchorNear * (invZNear - invZFar));
                 float sa = scaleFocal * eye * invZa;
                 int seen = anchor;
                 int count = r - x;
@@ -2419,7 +2429,7 @@ void main(uint3 id : SV_DispatchThreadID)
 
         if (writeDepth != 0)
         {
-            float invZ = invZFar + asfloat(scratch[N + base + x]) * (invZNear - invZFar);
+            float invZ = SplitDepth(invZFar + asfloat(scratch[N + base + x]) * (invZNear - invZFar));
             if (depthLie != 0) invZ = (x < iw / 2) ? (1.0 / 0.5) : (1.0 / 10.0);
             outDepth[uint3(x, y, e)] = (farZ / (farZ - nearZ)) * (1.0 - nearZ * invZ);
         }
@@ -8279,7 +8289,7 @@ static bool SelfTestWarp(App& app, const char* name, const std::vector<unsigned 
     for (UINT e = 0; e < VIEWS; e++)
     {
         WarpEyeFill(scene, near01, eyes[e], c.scaleFocal, 1.0f, c.invZNear, c.invZFar, c.nearZ, c.farZ, c.doWarp != 0, (int)c.fillMode,
-                    refColor.data(), refDepth.data(), c.subpixel != 0, c.edgeFade, back && c.bw ? back->data() : nullptr);
+                    refColor.data(), refDepth.data(), c.subpixel != 0, c.edgeFade, back && c.bw ? back->data() : nullptr, c.nearGain, c.farGain, c.depthPivot);
         if (c.showDepthMap)
             for (int y = 0; y < H; ++y)
                 for (int x = 0; x < W; ++x)
@@ -8301,7 +8311,9 @@ static bool SelfTestWarp(App& app, const char* name, const std::vector<unsigned 
                 // Sub-pixel blends two of them, and the GPU's UNORM store rounds ties
                 // to even where lroundf rounds away from zero: allow one last bit,
                 // and report the worst difference so a real error still shows.
-                if (c.subpixel == 0 && c.fillMode != (uint32_t)FILL_LAYER)      // the layer is blended too
+                // The grayscale preview always converts float depth to UNORM,
+                // even in whole-pixel mode. Only copied colors are byte-exact.
+                if (c.subpixel == 0 && c.showDepthMap != 1 && c.fillMode != (uint32_t)FILL_LAYER)
                 {
                     if (memcmp(grow + x * 4, rrow + x * 4, 4) != 0) badColor++;
                 }
@@ -9599,7 +9611,7 @@ static bool SelfTestEdges(const char* name, const std::vector<unsigned char>& sc
     {
         eye[e].resize((size_t)ROW_PITCH * H);
         WarpEyeFill(scene, near01, eyes[e], c.scaleFocal, 1.0f, c.invZNear, c.invZFar, c.nearZ, c.farZ, true, (int)c.fillMode,
-                    eye[e].data(), depth.data(), false, c.edgeFade);
+                    eye[e].data(), depth.data(), false, c.edgeFade, nullptr, c.nearGain, c.farGain, c.depthPivot);
     }
     const int band = 3;                     // px from each edge: the shift there is far below half a pixel
     size_t notSource = 0, eyesDiffer = 0;
@@ -9730,6 +9742,18 @@ static bool SelfTest(App& app)
             ramp[(size_t)y * W + x] = 0.5f + 0.5f * sinf(x * 0.021f) * cosf(y * 0.017f);
 
     bool ok = SelfTestPrep(app, synth);
+    if (app.opt.selfTestOnly)
+    {
+        // Check the intended split independently of GPU/CPU agreement.
+        for (float z : { -0.25f, 0.0f, 0.5f })
+        {
+            if (SplitDepth(z, 1, 1, 0, c.farZ) != z ||
+                SplitDepth(z, 0, 1, 0, c.farZ) != std::min(z, 0.0f) ||
+                SplitDepth(z, 1, 0, 0, c.farZ) != std::max(z, 0.0f) ||
+                SplitDepth(z, 0.5f, 2, 0, c.farZ) != (z < 0 ? z * 2 : z * 0.5f))
+            { Log("SelfTest: FAIL depth multipliers at %.3f", z); ok = false; }
+        }
+    }
     ok = SelfTestResample(app) && ok;
     ok = SelfTestTransfer(app, synth) && ok;
     ok = SelfTestFrameTransfer(app) && ok;
@@ -9754,6 +9778,17 @@ static bool SelfTest(App& app)
         anchored.writeDepth = 0;
         snprintf(name, sizeof(name), "%s anchored stereo", mn);
         ok = SelfTestWarp(app, name, synth, ramp, anchored) && ok;
+        if (app.opt.selfTestOnly)
+        {
+            WarpConstants split = anchored;
+            split.nearGain = 0; split.farGain = 1.5f;
+            split.scaleFocal *= 0.75f;
+            ok = SelfTestWarp(app, "split anchored", synth, ramp, split) && ok;
+            split = m;
+            split.depthPivot = 1.0f / ScreenAnchor::distance;
+            split.nearGain = 1.5f; split.farGain = 0;
+            ok = SelfTestWarp(app, "split head-locked", synth, ramp, split) && ok;
+        }
         // as the frame loop draws the fixed screen: the edges faded to the screen plane
         anchored.edgeFade = EDGE_FADE * (float)W;
         snprintf(name, sizeof(name), "%s anchored stereo, edges faded", mn);
@@ -10837,6 +10872,8 @@ static void RunFrameLoop(App& app)
                 if (next.menu != lastMenu) dashboardCloseRequested = true;
                 if (recenterKey != next.recenterKey) screen.keyWasDown = (GetAsyncKeyState(next.recenterKey) & 0x8000) != 0;
                 if (menuKey != next.menuKey) dashboardKeyWasDown = (GetAsyncKeyState(next.menuKey) & 0x8000) != 0;
+                if (next.nearDepth != desktop.nearDepth || next.farDepth != desktop.farDepth)
+                    Log("Desktop depth: near %d%% far %d%%", next.nearDepth, next.farDepth);
                 desktop = next; lastRecenter = next.recenter; lastMenu = next.menu;
                 recenterKey = next.recenterKey; menuKey = next.menuKey;
                 app.opt.warpScale = next.strength; app.opt.doWarp = next.stereo != 0;
@@ -11463,6 +11500,9 @@ static void RunFrameLoop(App& app)
                     c.doWarp = stereo ? 1u : 0u;
                     c.showDepthMap = processDepth && app.opt.showDepthMap ? (depthAvailable ? 1u : 2u) : 0u;
                     c.scaleFocal = app.opt.warpScale * focalPx;
+                    c.nearGain = desktop.nearDepth / 100.0f;
+                    c.farGain = desktop.farDepth / 100.0f;
+                    c.depthPivot = app.opt.headLocked ? 1.0f / ScreenAnchor::distance : 0.0f;
                     c.invZNear = 1.0f / 1.2f;
                     c.invZFar = 1.0f / 12.0f;
                     if (!app.opt.headLocked)

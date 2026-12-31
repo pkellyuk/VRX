@@ -497,6 +497,8 @@
   <data name="NeedsRoom" xml:space="preserve">
     <value>Richiede la sala</value>
   </data>
+  <data name="NearDepth" xml:space="preserve"><value>Profondità in primo piano</value></data>
+  <data name="FarDepth" xml:space="preserve"><value>Profondità dello sfondo</value></data>
   <data name="Strength3D" xml:space="preserve">
     <value>Intensità 3D</value>
   </data>

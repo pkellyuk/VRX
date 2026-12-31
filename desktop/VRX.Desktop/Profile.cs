@@ -14,6 +14,8 @@ public sealed class Profile
     public double Distance { get; set; } = 3;
     public double Height { get; set; }
     public double Horizontal { get; set; }
+    public int NearDepth { get; set; } = 100;
+    public int FarDepth { get; set; } = 100;
     public double Strength { get; set; } = 1;
     public bool Follow { get; set; }
     public bool Stereo { get; set; } = true;
@@ -224,6 +226,7 @@ public sealed class Profile
 
     public bool Valid() => Version == 1 && Range(Width, 1, 10) && Range(Distance, 1, 8) &&
         Range(Height, -2, 2) && Range(Horizontal, -3, 3) && Range(Strength, 0, 2) &&
+        Range(NearDepth, 0, 200) && Range(FarDepth, 0, 200) &&
         ScreenCurve is >= 0 and <= 100 && EdgeFlatten is >= 0 and <= 15 && EdgeStepMin is >= 5 and <= 60 && WidenNear is >= 0 and <= 300 && AmbilightStrength is >= 0 and <= 100 && TryParseColor(WorldColor, out _) && Room is >= 0 and <= 100 &&
         RoomGlass is >= 0 and <= 100 && RoomReflections is >= 0 and <= 100 && RoomLight is >= 0 and <= 100 && TryParseColor(RoomLightColor, out _) &&
         VisualPreset is >= 0 and < 12 && VisualLayers is >= -1 and <= 4095 && MusicReactivity is >= 0 and <= 300 && CreatureSpecies is >= 0 and <= 255 && CreatureCount is >= 0 and <= 24 &&
@@ -231,7 +234,7 @@ public sealed class Profile
         RecenterKey is > 0 and < 255 && MenuKey is > 0 and < 255 && RecenterKey != MenuKey && Gpus.ValidId(DepthGpu);
     private static bool Range(double value, double min, double max) => double.IsFinite(value) && value >= min && value <= max;
     public string Control(uint recenter, uint menu, bool stop) => FormattableString.Invariant(
-        $"VRX 21 {Width:F3} {Distance:F3} {Height:F3} {Horizontal:F3} {Strength:F3} {(Follow ? 1 : 0)} {(Stereo ? 1 : 0)} {(AutoDismiss ? 1 : 0)} {RecenterKey} {MenuKey} {recenter} {menu} {(stop ? 1 : 0)} {(ForegroundRefinement ? 1 : 0)} {(MatchFrameToDepth ? 1 : 0)} {(FastDepthModel ? 1 : 0)} {(SteadyDepth ? 1 : 0)} {(FuseModels ? 1 : 0)} {(DelayToDepth && !MatchFrameToDepth ? 1 : 0)} {(SubpixelWarp ? 1 : 0)} {ScreenCurve} {(Ambilight ? 1 : 0)} {AmbilightStrength} {(TryParseColor(WorldColor, out int world) ? world : 0)} {(RoomEnvironment == EnvironmentNone ? 0 : Room)} {RoomGlass} {RoomReflections} {RoomLight} {(TryParseColor(RoomLightColor, out int light) ? light : 0xFFB46B)} {EdgeFlatten} {(EdgeSteps ? 1 : 0)} {EdgeStepMin} {WidenNear} {(ThinParts ? 1 : 0)} {(SharpenEdges ? 1 : 0)} {(ShowDepthMap ? 1 : 0)} {(BackLayer ? 1 : 0)} {EngineEnvironment(RoomEnvironment)} {RoomSeat} {LifeFlags} {VisualPreset} {CreatureSpecies} {CreatureCount} {EffectsBrightness} {ParticleDensity} {EffectiveVisualLayers} {MusicReactivity} {(BeamReactions ? 1 : 0)} {(Vrex ? 1 : 0)}\n");
+        $"VRX 22 {Width:F3} {Distance:F3} {Height:F3} {Horizontal:F3} {Strength:F3} {(Follow ? 1 : 0)} {(Stereo ? 1 : 0)} {(AutoDismiss ? 1 : 0)} {RecenterKey} {MenuKey} {recenter} {menu} {(stop ? 1 : 0)} {(ForegroundRefinement ? 1 : 0)} {(MatchFrameToDepth ? 1 : 0)} {(FastDepthModel ? 1 : 0)} {(SteadyDepth ? 1 : 0)} {(FuseModels ? 1 : 0)} {(DelayToDepth && !MatchFrameToDepth ? 1 : 0)} {(SubpixelWarp ? 1 : 0)} {ScreenCurve} {(Ambilight ? 1 : 0)} {AmbilightStrength} {(TryParseColor(WorldColor, out int world) ? world : 0)} {(RoomEnvironment == EnvironmentNone ? 0 : Room)} {RoomGlass} {RoomReflections} {RoomLight} {(TryParseColor(RoomLightColor, out int light) ? light : 0xFFB46B)} {EdgeFlatten} {(EdgeSteps ? 1 : 0)} {EdgeStepMin} {WidenNear} {(ThinParts ? 1 : 0)} {(SharpenEdges ? 1 : 0)} {(ShowDepthMap ? 1 : 0)} {(BackLayer ? 1 : 0)} {EngineEnvironment(RoomEnvironment)} {RoomSeat} {LifeFlags} {VisualPreset} {CreatureSpecies} {CreatureCount} {EffectsBrightness} {ParticleDensity} {EffectiveVisualLayers} {MusicReactivity} {(BeamReactions ? 1 : 0)} {(Vrex ? 1 : 0)} {NearDepth} {FarDepth}\n");
 }
 
 public sealed class ProfileStore(string root)
